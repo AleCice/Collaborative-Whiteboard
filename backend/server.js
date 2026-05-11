@@ -15,7 +15,8 @@ const io = new Server(server, {
 
 // In-memory store for the rooms.
 // state structure: { [roomId]: { [pageId]: { elements: [] } } }
-const roomsData = {};
+// 🛡️ Security Fix: Using Map to prevent prototype pollution via arbitrary keys
+const roomsData = new Map();
 
 io.on('connection', (socket) => {
   console.log('User connected:', socket.id);
@@ -24,32 +25,46 @@ io.on('connection', (socket) => {
     socket.join(roomId);
     console.log(`User ${socket.id} joined room ${roomId}`);
 
-    if (!roomsData[roomId]) {
-      roomsData[roomId] = {}; // initialize room
+    if (!roomsData.has(roomId)) {
+      roomsData.set(roomId, new Map()); // initialize room
     }
 
     // Send current state to the user who just joined
-    socket.emit('room-state', roomsData[roomId]);
+    const roomStateMap = roomsData.get(roomId);
+    // Convert Map back to object for client compatibility
+    socket.emit('room-state', Object.fromEntries(roomStateMap));
   });
 
   socket.on('update-room-state', ({ roomId, pageId, elements }) => {
-    if (!roomsData[roomId]) {
-      roomsData[roomId] = {};
+    // 🛡️ Security Fix: Validate inputs
+    if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
+      return;
     }
-    if (!roomsData[roomId][pageId]) {
-      roomsData[roomId][pageId] = { elements: [] };
+
+    if (!roomsData.has(roomId)) {
+      roomsData.set(roomId, new Map());
+    }
+    const roomPages = roomsData.get(roomId);
+
+    if (!roomPages.has(pageId)) {
+      roomPages.set(pageId, { elements: [] });
     }
 
     // Update server state
-    roomsData[roomId][pageId].elements = elements;
+    roomPages.get(pageId).elements = elements;
 
     // Broadcast to everyone else in the room
     socket.to(roomId).emit('room-state-updated', { pageId, elements });
   });
 
   socket.on('clear-page', ({ roomId, pageId }) => {
-     if (roomsData[roomId] && roomsData[roomId][pageId]) {
-         roomsData[roomId][pageId].elements = [];
+     if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
+         return;
+     }
+
+     const roomPages = roomsData.get(roomId);
+     if (roomPages && roomPages.has(pageId)) {
+         roomPages.get(pageId).elements = [];
          io.to(roomId).emit('page-cleared', { pageId });
      }
   });

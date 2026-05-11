@@ -1,0 +1,3 @@
+## 2024-05-11 - Pre-calculated Path Geometry in React-Konva
+**Learning:** Computing perfect-freehand strokes within the render function of a React-Konva application can become a significant performance bottleneck, especially as the number of stroke points or drawn paths grows. This is because React-Konva re-renders the `Layer` each time state updates during a `pointermove` event, triggering expensive geometry recalculations.
+**Action:** Always compute derived path geometry inside the event handlers (`handlePointerMove`, `handlePointerDown`) and store the resulting SVG path data string in the element's state. Then, use Konva's `Path` component to render the pre-computed string directly.

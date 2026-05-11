@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Stage, Layer, Line, Rect, Circle, Text, Image as KonvaImage } from 'react-konva';
+import { Stage, Layer, Path, Rect, Circle, Text, Image as KonvaImage } from 'react-konva';
 import { getStroke } from 'perfect-freehand';
 
 // Helper for perfect-freehand
@@ -46,13 +46,23 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
     const newPathId = Date.now().toString();
     currentPathId.current = newPathId;
 
+    const initialPoints = [[pos.x, pos.y]];
+    const stroke = getStroke(initialPoints, {
+      size: selectedTool === 'eraser' ? 20 : 6,
+      thinning: 0.5,
+      smoothing: 0.5,
+      streamline: 0.5,
+    });
+    const pathData = getSvgPathFromStroke(stroke);
+
     setElements((prev) => [
       ...prev,
       {
         id: newPathId,
         type: 'path',
-        points: [[pos.x, pos.y]],
+        points: initialPoints,
         tool: selectedTool, // 'draw' or 'eraser'
+        pathData: pathData,
       },
     ]);
   };
@@ -66,9 +76,18 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
     setElements((prev) =>
       prev.map((el) => {
         if (el.id === currentPathId.current) {
+          const newPoints = [...el.points, [pos.x, pos.y]];
+          const stroke = getStroke(newPoints, {
+            size: el.tool === 'eraser' ? 20 : 6,
+            thinning: 0.5,
+            smoothing: 0.5,
+            streamline: 0.5,
+          });
+          const pathData = getSvgPathFromStroke(stroke);
           return {
             ...el,
-            points: [...el.points, [pos.x, pos.y]],
+            points: newPoints,
+            pathData: pathData,
           };
         }
         return el;
@@ -167,23 +186,12 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
       <Layer>
         {elements.map((el) => {
           if (el.type === 'path') {
-            // Using perfect-freehand
-            const stroke = getStroke(el.points, {
-              size: el.tool === 'eraser' ? 20 : 6,
-              thinning: 0.5,
-              smoothing: 0.5,
-              streamline: 0.5,
-            });
-            const pathData = getSvgPathFromStroke(stroke);
+            // Using pre-computed pathData for performance
             return (
-              <Line
+              <Path
                 key={el.id}
-                points={el.points.flat()}
-                stroke={el.tool === 'eraser' ? '#f8f9fa' : '#000000'} // Eraser mimics background color
-                strokeWidth={el.tool === 'eraser' ? 20 : 5}
-                tension={0.5}
-                lineCap="round"
-                lineJoin="round"
+                data={el.pathData}
+                fill={el.tool === 'eraser' ? '#f8f9fa' : '#000000'} // Eraser mimics background color
                 globalCompositeOperation={
                   el.tool === 'eraser' ? 'destination-out' : 'source-over'
                 }

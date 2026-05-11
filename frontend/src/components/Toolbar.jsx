@@ -1,4 +1,3 @@
-import React from 'react';
 import { Paper, IconButton, Tooltip, Divider, Box } from '@mui/material';
 import NearMeOutlinedIcon from '@mui/icons-material/NearMeOutlined';
 import CreateOutlinedIcon from '@mui/icons-material/CreateOutlined';
@@ -42,6 +41,7 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
         <Tooltip title={tool.label} placement="right" key={tool.id}>
           <IconButton
             onClick={() => setSelectedTool(tool.id)}
+            aria-label={tool.label}
             sx={{
               mb: 0.5,
               bgcolor: selectedTool === tool.id ? '#e8f0fe' : 'transparent',
@@ -61,7 +61,7 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
       </Box>
 
       <Tooltip title="Clear frame" placement="right">
-        <IconButton onClick={onClear} sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
+        <IconButton onClick={onClear} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
           <DeleteOutlineIcon />
         </IconButton>
       </Tooltip>

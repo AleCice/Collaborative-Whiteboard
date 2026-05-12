@@ -1,5 +1,4 @@
-import React from 'react';
-import { AppBar, Toolbar, Typography, IconButton, Button, Box } from '@mui/material';
+import { AppBar, Toolbar, Typography, IconButton, Button, Box, Tooltip } from '@mui/material';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ShareIcon from '@mui/icons-material/Share';
@@ -29,9 +28,13 @@ const Topbar = ({ pageIndex, totalPages, onNextPage, onPrevPage }) => {
 
         {/* Center: Frame Selector */}
         <Box sx={{ display: 'flex', alignItems: 'center', bgcolor: 'white', borderRadius: 2, border: '1px solid #dadce0', px: 1 }}>
-          <IconButton size="small" onClick={onPrevPage} disabled={pageIndex === 0}>
-            <ChevronLeftIcon />
-          </IconButton>
+          <Tooltip title="Previous frame">
+            <span>
+              <IconButton size="small" onClick={onPrevPage} disabled={pageIndex === 0} aria-label="Previous frame">
+                <ChevronLeftIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
           <Box sx={{
             mx: 1,
             px: 2,
@@ -45,9 +48,11 @@ const Topbar = ({ pageIndex, totalPages, onNextPage, onPrevPage }) => {
               {pageIndex + 1} / {totalPages}
             </Typography>
           </Box>
-          <IconButton size="small" onClick={onNextPage}>
-            <ChevronRightIcon />
-          </IconButton>
+          <Tooltip title="Next frame">
+            <IconButton size="small" onClick={onNextPage} aria-label="Next frame">
+              <ChevronRightIcon />
+            </IconButton>
+          </Tooltip>
         </Box>
 
         {/* Right Side: Share & Options */}
@@ -67,9 +72,11 @@ const Topbar = ({ pageIndex, totalPages, onNextPage, onPrevPage }) => {
           >
             Share
           </Button>
-          <IconButton>
-            <MoreVertIcon />
-          </IconButton>
+          <Tooltip title="More options">
+            <IconButton aria-label="More options">
+              <MoreVertIcon />
+            </IconButton>
+          </Tooltip>
           <Box sx={{ width: 32, height: 32, borderRadius: '50%', bgcolor: '#9c27b0', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', ml: 1, fontSize: 14, fontWeight: 'bold' }}>
             U
           </Box>

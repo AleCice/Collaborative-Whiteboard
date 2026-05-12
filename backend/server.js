@@ -22,6 +22,9 @@ io.on('connection', (socket) => {
   console.log('User connected:', socket.id);
 
   socket.on('join-room', (roomId) => {
+    // 🛡️ Security Fix: Validate roomId type and length
+    if (typeof roomId !== 'string' || roomId.length > 100) return;
+
     socket.join(roomId);
     console.log(`User ${socket.id} joined room ${roomId}`);
 
@@ -37,7 +40,12 @@ io.on('connection', (socket) => {
 
   socket.on('update-room-state', ({ roomId, pageId, elements }) => {
     // 🛡️ Security Fix: Validate inputs
-    if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
+    if (typeof roomId !== 'string' || (typeof pageId !== 'number' && typeof pageId !== 'string')) {
+      return;
+    }
+
+    // 🛡️ Security Fix: Ensure elements is an array and limit length to prevent DoS
+    if (!Array.isArray(elements) || elements.length > 5000) {
       return;
     }
 
@@ -58,7 +66,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('clear-page', ({ roomId, pageId }) => {
-     if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
+     if (typeof roomId !== 'string' || (typeof pageId !== 'number' && typeof pageId !== 'string')) {
          return;
      }
 

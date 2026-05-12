@@ -1,5 +1,5 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { Stage, Layer, Line, Rect, Circle, Text, Image as KonvaImage } from 'react-konva';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
+import { Stage, Layer, Rect, Circle, Text, Path, Image as KonvaImage } from 'react-konva';
 import { getStroke } from 'perfect-freehand';
 
 // Helper for perfect-freehand
@@ -46,12 +46,22 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
     const newPathId = Date.now().toString();
     currentPathId.current = newPathId;
 
+    const points = [[pos.x, pos.y]];
+    const stroke = getStroke(points, {
+      size: selectedTool === 'eraser' ? 20 : 6,
+      thinning: 0.5,
+      smoothing: 0.5,
+      streamline: 0.5,
+    });
+    const pathData = getSvgPathFromStroke(stroke);
+
     setElements((prev) => [
       ...prev,
       {
         id: newPathId,
         type: 'path',
-        points: [[pos.x, pos.y]],
+        points: points,
+        pathData: pathData,
         tool: selectedTool, // 'draw' or 'eraser'
       },
     ]);
@@ -66,9 +76,18 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
     setElements((prev) =>
       prev.map((el) => {
         if (el.id === currentPathId.current) {
+          const newPoints = [...el.points, [pos.x, pos.y]];
+          const stroke = getStroke(newPoints, {
+            size: el.tool === 'eraser' ? 20 : 6,
+            thinning: 0.5,
+            smoothing: 0.5,
+            streamline: 0.5,
+          });
+          const pathData = getSvgPathFromStroke(stroke);
           return {
             ...el,
-            points: [...el.points, [pos.x, pos.y]],
+            points: newPoints,
+            pathData: pathData,
           };
         }
         return el;
@@ -154,6 +173,25 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
     }
   };
 
+  // Ensure all elements have pathData computed (especially those from socket)
+  useEffect(() => {
+    const missingPathData = elements.some(el => el.type === 'path' && !el.pathData);
+    if (missingPathData) {
+      setElements(prev => prev.map(el => {
+        if (el.type === 'path' && !el.pathData) {
+          const stroke = getStroke(el.points, {
+            size: el.tool === 'eraser' ? 20 : 6,
+            thinning: 0.5,
+            smoothing: 0.5,
+            streamline: 0.5,
+          });
+          return { ...el, pathData: getSvgPathFromStroke(stroke) };
+        }
+        return el;
+      }));
+    }
+  }, [elements, setElements]);
+
   return (
     <Stage
       width={containerWidth}
@@ -167,23 +205,21 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
       <Layer>
         {elements.map((el) => {
           if (el.type === 'path') {
-            // Using perfect-freehand
-            const stroke = getStroke(el.points, {
-              size: el.tool === 'eraser' ? 20 : 6,
-              thinning: 0.5,
-              smoothing: 0.5,
-              streamline: 0.5,
-            });
-            const pathData = getSvgPathFromStroke(stroke);
+            // Use cached pathData if available, otherwise compute it as a temporary fallback
+            const pathData = el.pathData || (() => {
+              const stroke = getStroke(el.points, {
+                size: el.tool === 'eraser' ? 20 : 6,
+                thinning: 0.5,
+                smoothing: 0.5,
+                streamline: 0.5,
+              });
+              return getSvgPathFromStroke(stroke);
+            })();
             return (
-              <Line
+              <Path
                 key={el.id}
-                points={el.points.flat()}
-                stroke={el.tool === 'eraser' ? '#f8f9fa' : '#000000'} // Eraser mimics background color
-                strokeWidth={el.tool === 'eraser' ? 20 : 5}
-                tension={0.5}
-                lineCap="round"
-                lineJoin="round"
+                data={pathData}
+                fill={el.tool === 'eraser' ? '#f8f9fa' : '#000000'}
                 globalCompositeOperation={
                   el.tool === 'eraser' ? 'destination-out' : 'source-over'
                 }

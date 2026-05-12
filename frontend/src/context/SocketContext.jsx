@@ -12,9 +12,9 @@ export const SocketProvider = ({ children }) => {
 
     useEffect(() => {
         // Connect to the backend
-        // Use window.location.hostname or an env var. For this MVP we will hardcode localhost:3001
-        // In a real environment, it would be the server url
-        const newSocket = io('http://localhost:3001');
+        // Use the backend URL from environment variables, or fallback to localhost:3001
+        const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+        const newSocket = io(backendUrl);
         setSocket(newSocket);
 
         return () => newSocket.close();

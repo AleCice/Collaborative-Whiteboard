@@ -1,11 +1,49 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 
+// 50ms throttle utility to prevent network flooding and backend CPU overload
+const throttle = (func, wait) => {
+  let timeout = null;
+  let previous = 0;
+  let lastArgs = null;
+  let lastContext = null;
+
+  const later = () => {
+    previous = Date.now();
+    timeout = null;
+    if (lastArgs) {
+      func.apply(lastContext, lastArgs);
+      lastArgs = null;
+      lastContext = null;
+    }
+  };
+
+  return function(...args) {
+    const now = Date.now();
+    const remaining = wait - (now - previous);
+    lastContext = this;
+    lastArgs = args;
+
+    if (remaining <= 0 || remaining > wait) {
+      if (timeout) {
+        clearTimeout(timeout);
+        timeout = null;
+      }
+      previous = now;
+      func.apply(lastContext, lastArgs);
+      lastArgs = null;
+      lastContext = null;
+    } else if (!timeout) {
+      timeout = setTimeout(later, remaining);
+    }
+  };
+};
 const theme = createTheme({
   palette: {
     primary: {
@@ -41,6 +79,19 @@ const WhiteboardRoom = () => {
 
   // We store elements per page: { [pageIndex]: [elements...] }
   const [pagesData, setPagesData] = useState({ 0: [] });
+
+  // ⚡ Throttled socket emit to optimize performance during continuous high-frequency updates
+  const throttledUpdateEmitRef = useRef(
+    throttle((sock, rid, pid, elems) => {
+      if (sock) {
+        sock.emit('update-room-state', {
+          roomId: rid,
+          pageId: pid,
+          elements: elems
+        });
+      }
+    }, 50)
+  );
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -111,17 +162,14 @@ const WhiteboardRoom = () => {
             ? newElementsOrUpdater(currentElements)
             : newElementsOrUpdater;
 
-        const newState = { ...prev, [pageIndex]: nextElements };
+        // Emit only on local changes. We use the throttle ref to limit
+        // network flooding during high-frequency drawing events.
+        // Doing this inside the state updater ensures we have the most
+        // accurate "prev" state without relying on asynchronous effects
+        // which could cause echo/broadcast storms from remote updates.
+        throttledUpdateEmitRef.current(socket, roomId, pageIndex, nextElements);
 
-        if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
-        }
-
-        return newState;
+        return { ...prev, [pageIndex]: nextElements };
      });
   };
 

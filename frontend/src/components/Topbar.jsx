@@ -35,16 +35,19 @@ const Topbar = ({ pageIndex, totalPages, onNextPage, onPrevPage }) => {
               </IconButton>
             </span>
           </Tooltip>
-          <Box sx={{
-            mx: 1,
-            px: 2,
-            py: 0.5,
-            bgcolor: '#e8f0fe',
-            borderRadius: 1,
-            cursor: 'pointer',
-            '&:hover': { bgcolor: '#d2e3fc' }
-          }}>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          <Box
+            aria-live="polite"
+            aria-atomic="true"
+            aria-label="Current frame"
+            sx={{
+              mx: 1,
+              px: 2,
+              py: 0.5,
+              bgcolor: '#e8f0fe',
+              borderRadius: 1,
+            }}
+          >
+            <Typography variant="body2" sx={{ fontWeight: 500 }} aria-label={`Frame ${pageIndex + 1} of ${totalPages}`}>
               {pageIndex + 1} / {totalPages}
             </Typography>
           </Box>

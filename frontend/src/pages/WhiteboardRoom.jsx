@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
+import { throttle } from '../utils/throttle';
 
 const theme = createTheme({
   palette: {
@@ -103,6 +104,17 @@ const WhiteboardRoom = () => {
     };
   }, [socket, roomId]);
 
+  // Throttle the socket emit to prevent flooding the network on continuous events like drawing
+  const throttledEmitRef = useRef(
+    throttle((sock, rId, pId, elems) => {
+      sock.emit('update-room-state', {
+        roomId: rId,
+        pageId: pId,
+        elements: elems
+      });
+    }, 50) // 50ms throttle limit
+  );
+
   // Handle local changes and emit to socket
   const handleElementsChange = (newElementsOrUpdater) => {
      setPagesData(prev => {
@@ -114,11 +126,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
+            throttledEmitRef.current(socket, roomId, pageIndex, nextElements);
         }
 
         return newState;

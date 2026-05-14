@@ -1,0 +1,3 @@
+## 2024-05-14 - Throttle Continuous Socket Emissions
+**Learning:** Continuous high-frequency events (like `pointermove` for drawing logic) emit state changes relentlessly, causing network bandwidth flooding, server-side CPU overhead (processing every tick), and remote client re-render storms. Emitting raw events at monitor refresh rates via WebSockets easily exhausts the event loop.
+**Action:** Always throttle continuous client input streams before broadcasting via WebSockets. Use a custom throttle utility that enforces both a leading edge (immediate responsiveness on first action) and a trailing edge (capturing the final state accurately when the user stops inputting), ensuring real-time syncing limits (e.g. 50ms) without sacrificing end-state consistency.

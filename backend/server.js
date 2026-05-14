@@ -41,6 +41,11 @@ io.on('connection', (socket) => {
       return;
     }
 
+    // 🛡️ Security Fix: Validate 'elements' is an array and enforce length constraints to prevent Application DoS
+    if (!Array.isArray(elements) || elements.length > 5000) {
+      return;
+    }
+
     if (!roomsData.has(roomId)) {
       roomsData.set(roomId, new Map());
     }

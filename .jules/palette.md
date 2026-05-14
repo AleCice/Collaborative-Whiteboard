@@ -1,0 +1,3 @@
+## 2024-05-14 - Prevent Destructive Actions & Active Accessibility States
+**Learning:** Adding a confirmation dialog for full-frame deletions and `aria-pressed` to active toolbars improves accessibility and prevents critical data loss for users on a collaborative whiteboard. Destructive actions shouldn't be executed on a single click.
+**Action:** Next time, always check if irreversible or large-scale destructive actions have a confirmation dialog. For any selectable tools/options, ensure they use `aria-pressed` or similar accessibility indicators so screen readers can correctly convey the active state.

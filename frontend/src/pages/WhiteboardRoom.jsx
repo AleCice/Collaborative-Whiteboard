@@ -1,10 +1,47 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
+
+// Throttle utility specifically designed for WebSocket emissions with trailing edge support
+const createThrottledEmitter = () => {
+  let timeout = null;
+  let previous = 0;
+  let lastArgs = null;
+
+  const later = () => {
+    previous = Date.now();
+    timeout = null;
+    if (lastArgs) {
+      const { socket, event, payload } = lastArgs;
+      socket.emit(event, payload);
+      lastArgs = null;
+    }
+  };
+
+  return (socket, event, payload, wait = 50) => {
+    const now = Date.now();
+    const remaining = wait - (now - previous);
+    lastArgs = { socket, event, payload };
+
+    if (remaining <= 0 || remaining > wait) {
+      if (timeout) {
+        clearTimeout(timeout);
+        timeout = null;
+      }
+      previous = now;
+      socket.emit(event, payload);
+      lastArgs = null;
+    } else if (!timeout) {
+      timeout = setTimeout(later, remaining);
+    }
+  };
+};
+
+const throttledEmit = createThrottledEmitter();
 
 const theme = createTheme({
   palette: {
@@ -114,11 +151,15 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            // ⚡ Bolt: Performance optimization
+            // 💡 What: Throttled WebSocket emissions using a custom utility with trailing edge support
+            // 🎯 Why: pointermove events fire rapidly (60+ times/sec), triggering excessive React state updates and WebSocket broadcasts
+            // 📊 Impact: Reduces network traffic and server CPU load significantly (limits emissions to 1 every 50ms instead of continuous flooding)
+            throttledEmit(socket, 'update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
-            });
+            }, 50);
         }
 
         return newState;

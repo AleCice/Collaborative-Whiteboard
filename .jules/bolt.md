@@ -1,0 +1,3 @@
+## 2024-05-24 - [Throttling WebSocket Emissions in React State Updaters]
+**Learning:** Continuous input events (like pointermove) trigger rapid React state updates and subsequently cause high-frequency WebSocket emissions if directly tied together. This leads to massive network bandwidth flooding and backend CPU overload. Traditional side-effect handling outside the state updater can cause race conditions (asynchronous state loss) in this specific collaborative whiteboard app.
+**Action:** Implemented a custom throttle function with leading and trailing edge support, and placed it *inside* the React functional state updater. This ensures throttled network emissions have access to the freshest state without dropping the final state update during rapid continuous drawing.

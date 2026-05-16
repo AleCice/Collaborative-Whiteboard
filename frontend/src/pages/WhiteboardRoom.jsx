@@ -1,10 +1,59 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
+
+// Custom throttle function with leading/trailing edge support and .cancel()
+function throttle(func, wait) {
+  let timeout = null;
+  let previous = 0;
+  let lastArgs = null;
+  let lastContext = null;
+
+  const later = function () {
+    previous = Date.now();
+    timeout = null;
+    if (lastArgs) {
+      func.apply(lastContext, lastArgs);
+      lastContext = lastArgs = null;
+    }
+  };
+
+  const throttled = function (...args) {
+    const now = Date.now();
+    if (!previous) previous = now;
+    const remaining = wait - (now - previous);
+    lastContext = this;
+    lastArgs = args;
+
+    if (remaining <= 0 || remaining > wait) {
+      if (timeout) {
+        clearTimeout(timeout);
+        timeout = null;
+      }
+      previous = now;
+      func.apply(lastContext, lastArgs);
+      lastContext = lastArgs = null;
+    } else if (!timeout) {
+      timeout = setTimeout(later, remaining);
+    }
+  };
+
+  throttled.cancel = function () {
+    if (timeout) {
+      clearTimeout(timeout);
+      timeout = null;
+    }
+    previous = 0;
+    lastArgs = null;
+    lastContext = null;
+  };
+
+  return throttled;
+}
 
 const theme = createTheme({
   palette: {
@@ -44,6 +93,13 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt Optimization: Throttle WebSocket emissions to prevent network flooding during drawing
+  const throttledEmitUpdate = useRef(
+    throttle((socketInst, data) => {
+      socketInst.emit('update-room-state', data);
+    }, 50)
+  );
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,7 +170,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmitUpdate.current(socket, {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +207,9 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // ⚡ Cancel any pending throttled emits so they don't overwrite the cleared page
+    throttledEmitUpdate.current.cancel();
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

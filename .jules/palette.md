@@ -1,0 +1,3 @@
+## 2024-05-16 - [UX Affordances and Destructive Actions]
+**Learning:** Custom toolbars using groups of generic buttons (like `IconButton`) do not inherently communicate selection state to assistive technologies; they require explicit `aria-pressed` or `aria-selected` attributes. Additionally, non-interactive elements disguised as buttons (like a frame counter with `cursor: 'pointer'`) confuse users, and destructive actions (like clearing a canvas) mapped to a single click without confirmation lead to a high risk of accidental data loss.
+**Action:** Always add `aria-pressed` to radio-like button groups to communicate state. Never apply hover effects or pointer cursors to informational UI elements. Always wrap irreversible data deletion actions with a confirmation dialog.

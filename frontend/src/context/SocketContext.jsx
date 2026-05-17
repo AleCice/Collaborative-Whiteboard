@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 
 const SocketContext = createContext();
@@ -15,7 +15,10 @@ export const SocketProvider = ({ children }) => {
         // Use window.location.hostname or an env var. For this MVP we will hardcode localhost:3001
         // In a real environment, it would be the server url
         const newSocket = io('http://localhost:3001');
-        setSocket(newSocket);
+
+        newSocket.on('connect', () => {
+            setSocket(newSocket);
+        });
 
         return () => newSocket.close();
     }, []);

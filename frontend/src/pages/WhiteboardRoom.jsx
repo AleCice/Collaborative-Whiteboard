@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
+import { throttle } from '../utils/throttle';
 
 const theme = createTheme({
   palette: {
@@ -60,6 +61,14 @@ const WhiteboardRoom = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Throttled socket emitter
+  // Emit at most once every 50ms (20fps update rate)
+  const throttledEmit = useRef(
+    throttle((socketInst, data) => {
+      socketInst.emit('update-room-state', data);
+    }, 50)
+  ).current;
+
   // Socket setup
   useEffect(() => {
     if (!socket || !roomId) return;
@@ -114,7 +123,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit(socket, {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +160,8 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // Cancel any pending throttled emits so we don't restore ghost data
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

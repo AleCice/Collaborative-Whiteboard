@@ -42,6 +42,7 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
           <IconButton
             onClick={() => setSelectedTool(tool.id)}
             aria-label={tool.label}
+            aria-pressed={selectedTool === tool.id}
             sx={{
               mb: 0.5,
               bgcolor: selectedTool === tool.id ? '#e8f0fe' : 'transparent',

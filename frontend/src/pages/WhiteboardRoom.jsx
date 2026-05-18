@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -151,10 +151,12 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
-    if (socket) {
-        socket.emit('clear-page', { roomId, pageId: pageIndex });
-    } else {
-        setPagesData(prev => ({ ...prev, [pageIndex]: [] }));
+    if (window.confirm("Are you sure you want to clear the frame? This action cannot be undone.")) {
+      if (socket) {
+          socket.emit('clear-page', { roomId, pageId: pageIndex });
+      } else {
+          setPagesData(prev => ({ ...prev, [pageIndex]: [] }));
+      }
     }
   };
 

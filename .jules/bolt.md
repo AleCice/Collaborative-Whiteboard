@@ -1,0 +1,3 @@
+## 2024-05-18 - Throttled WebSocket Emissions and Ghost Data Prevention
+**Learning:** High-frequency continuous input events (like drawing via `pointermove`) broadcast over WebSockets can cause network bandwidth flooding and backend CPU overload. When using a local state updater (e.g. `setPagesData(prev => ...)`) to emit throttled updates, trailing throttle executions can accidentally restore older state if a destructive action (like clearing the page) occurs before the throttle timeout completes.
+**Action:** Always throttle high-frequency events (e.g. 50ms with leading and trailing edges) and explicitly invoke a `cancel()` method on the throttled function during destructive actions to prevent trailing updates from resurrecting "ghost data".

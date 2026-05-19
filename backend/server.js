@@ -41,6 +41,11 @@ io.on('connection', (socket) => {
       return;
     }
 
+    // 🛡️ Security Fix: Prevent Application DoS by enforcing array type and size constraints
+    if (!Array.isArray(elements) || elements.length > 10000) {
+      return;
+    }
+
     if (!roomsData.has(roomId)) {
       roomsData.set(roomId, new Map());
     }

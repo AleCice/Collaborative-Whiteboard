@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
+import { throttle } from '../utils/throttle';
 
 const theme = createTheme({
   palette: {
@@ -44,6 +45,18 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt: Throttle high-frequency WebSocket emissions
+  // Using useMemo to maintain a stable reference to the throttled function across re-renders
+  const throttledEmit = useMemo(() => {
+    return throttle((currentSocket, currentRoomId, currentPageId, elements) => {
+      currentSocket.emit('update-room-state', {
+        roomId: currentRoomId,
+        pageId: currentPageId,
+        elements
+      });
+    }, 50);
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,11 +127,9 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
+            // ⚡ Bolt: Use throttled emission to avoid network flooding and backend CPU overload
+            // Passing variables explicitly to avoid stale closures
+            throttledEmit(socket, roomId, pageIndex, nextElements);
         }
 
         return newState;
@@ -151,6 +162,10 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // ⚡ Bolt: Cancel any pending throttled emissions to prevent them from
+    // firing after the clear action and restoring "ghost" data.
+    throttledEmit.cancel();
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

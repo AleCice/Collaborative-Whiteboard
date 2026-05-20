@@ -1,0 +1,3 @@
+## 2024-05-20 - [Throttling WebSocket Emissions inside React State Updater]
+**Learning:** High-frequency events (like drawing) trigger continuous state updaters. If WebSocket emissions aren't throttled *inside* the state updater, it leads to network bandwidth flooding, asynchronous state races, and potential data loss from remote events overwriting local unsent states.
+**Action:** Use a custom throttle function with leading/trailing edge support, instantiated via `useMemo([] )`. Place the emission inside the `setState(prev => ...)` to guarantee access to the freshest state, and remember to cancel the throttle on destructive actions (e.g., clearing the page).

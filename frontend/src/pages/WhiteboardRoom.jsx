@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
+import { throttle } from '../utils/throttle';
 
 const theme = createTheme({
   palette: {
@@ -43,6 +44,16 @@ const WhiteboardRoom = () => {
   const [pagesData, setPagesData] = useState({ 0: [] });
 
   const containerRef = useRef(null);
+
+  // ⚡ Bolt Optimization: Throttle socket emissions during high-frequency continuous drawing
+  // This reduces network bandwidth and backend processing load significantly while maintaining responsiveness.
+  const throttledEmit = useMemo(() => throttle((socketInstance, room, page, elements) => {
+    socketInstance.emit('update-room-state', {
+      roomId: room,
+      pageId: page,
+      elements: elements
+    });
+  }, 50), []);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
 
   useEffect(() => {
@@ -114,11 +125,8 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
+            // Use throttled emit to reduce network spam from high-frequency pointermove events
+            throttledEmit(socket, roomId, pageIndex, nextElements);
         }
 
         return newState;
@@ -152,6 +160,8 @@ const WhiteboardRoom = () => {
 
   const handleClear = () => {
     if (socket) {
+        // Cancel any pending throttled emits so they don't overwrite the cleared state later
+        throttledEmit.cancel();
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {
         setPagesData(prev => ({ ...prev, [pageIndex]: [] }));

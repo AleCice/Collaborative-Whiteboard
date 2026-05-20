@@ -1,0 +1,3 @@
+## 2024-05-20 - Ensure Toolbar IconButtons Are Accessible and Include Confirmations for Destructive Actions
+**Learning:** Icon-only buttons representing a toggled state or tools need `aria-pressed` for screen-reader accessibility, while destructive global actions like "Clear frame" on a whiteboard need explicit confirmation dialogues rather than executing immediately upon click to prevent accidental loss of user work.
+**Action:** When implementing toolbars or panels with toggled states, ensure `aria-pressed` or `aria-selected` is applied to represent the current active item. For non-trivial destructive actions, explicitly introduce a modal or confirmation component.

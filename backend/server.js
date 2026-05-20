@@ -41,6 +41,12 @@ io.on('connection', (socket) => {
       return;
     }
 
+    // 🛡️ Security Fix: Validate elements array to prevent memory exhaustion / DoS
+    if (!Array.isArray(elements) || elements.length > 5000) {
+      console.warn(`Invalid or too large elements payload from socket ${socket.id}`);
+      return;
+    }
+
     if (!roomsData.has(roomId)) {
       roomsData.set(roomId, new Map());
     }

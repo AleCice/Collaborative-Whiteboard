@@ -1,5 +1,37 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+
+// ⚡ Bolt: Custom throttle utility with leading/trailing edge support and cancellation
+const createThrottle = (func, limit) => {
+  let inThrottle;
+  let lastArgs;
+  let lastContext;
+
+  const throttled = function (...args) {
+    lastArgs = args;
+    lastContext = this;
+    if (!inThrottle) {
+      func.apply(lastContext, lastArgs);
+      inThrottle = true;
+      lastArgs = null;
+      lastContext = null;
+      setTimeout(() => {
+        inThrottle = false;
+        if (lastArgs) {
+          throttled.apply(lastContext, lastArgs);
+        }
+      }, limit);
+    }
+  };
+
+  throttled.cancel = () => {
+    inThrottle = false;
+    lastArgs = null;
+    lastContext = null;
+  };
+
+  return throttled;
+};
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
@@ -33,6 +65,18 @@ const theme = createTheme({
 const WhiteboardRoom = () => {
   const { roomId } = useParams();
   const socket = useSocket();
+
+  // ⚡ Bolt: Instantiate throttled emit function using useMemo to preserve reference across re-renders
+  // Pass dynamic values as arguments rather than dependencies to avoid stale closures.
+  const throttledEmitUpdate = useMemo(() => {
+    return createThrottle((s, rId, pId, elems) => {
+      s.emit('update-room-state', {
+        roomId: rId,
+        pageId: pId,
+        elements: elems
+      });
+    }, 50); // 50ms throttle limit
+  }, []);
 
   // State
   const [selectedTool, setSelectedTool] = useState('draw');
@@ -114,11 +158,8 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
+            // ⚡ Bolt: Use throttled emission to prevent network flooding during continuous events like drawing
+            throttledEmitUpdate(socket, roomId, pageIndex, nextElements);
         }
 
         return newState;
@@ -151,6 +192,8 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // ⚡ Bolt: Cancel any pending throttled emits to prevent ghost data restoration after clearing
+    throttledEmitUpdate.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

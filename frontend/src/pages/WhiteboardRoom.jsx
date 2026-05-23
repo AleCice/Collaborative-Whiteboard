@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,47 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  /* eslint-disable react-hooks/immutability */
+  const throttledUpdateRoomState = useMemo(() => {
+    let timeout = null;
+    let lastArgs = null;
+
+    const func = (currentSocket, currentRoomId, currentPageId, currentElements) => {
+      lastArgs = [currentSocket, currentRoomId, currentPageId, currentElements];
+
+      if (!timeout) {
+        if (currentSocket) {
+           currentSocket.emit('update-room-state', {
+               roomId: currentRoomId,
+               pageId: currentPageId,
+               elements: currentElements
+           });
+        }
+        lastArgs = null;
+        timeout = setTimeout(() => {
+          timeout = null;
+          if (lastArgs) {
+             const [s, r, p, e] = lastArgs;
+             if (s) {
+                 s.emit('update-room-state', { roomId: r, pageId: p, elements: e });
+             }
+             lastArgs = null;
+          }
+        }, 50);
+      }
+    };
+
+    func.cancel = () => {
+      if (timeout) {
+        clearTimeout(timeout);
+        timeout = null;
+      }
+      lastArgs = null;
+    };
+
+    return func;
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -113,13 +154,7 @@ const WhiteboardRoom = () => {
 
         const newState = { ...prev, [pageIndex]: nextElements };
 
-        if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
-        }
+        throttledUpdateRoomState(socket, roomId, pageIndex, nextElements);
 
         return newState;
      });
@@ -151,6 +186,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledUpdateRoomState.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

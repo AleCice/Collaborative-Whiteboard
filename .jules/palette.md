@@ -1,0 +1,3 @@
+## 2024-05-23 - [Confirmation Dialog for Destructive Actions]
+**Learning:** Destructive actions like clearing the canvas immediately execute without user confirmation, leading to potential data loss and a negative user experience. Tool buttons were missing active states.
+**Action:** Implemented a standard confirmation modal using MUI's `Dialog` component to request user intent before executing the clear frame operation. Additionally, `aria-pressed` was added to toggle buttons to correctly announce their active state to screen readers. This pattern of confirming destructive actions should be reused.

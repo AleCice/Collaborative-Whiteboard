@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -103,6 +103,38 @@ const WhiteboardRoom = () => {
     };
   }, [socket, roomId]);
 
+
+  /* eslint-disable react-hooks/immutability */
+  const throttledEmit = useMemo(() => {
+    let timeout = null;
+    let lastArgs = null;
+
+    const throttled = function(...args) {
+      if (!timeout) {
+        args[0].emit('update-room-state', args[1]);
+        timeout = setTimeout(() => {
+          timeout = null;
+          if (lastArgs) {
+            lastArgs[0].emit('update-room-state', lastArgs[1]);
+            lastArgs = null;
+            // Ensure next leading edge is delayed by 50ms from trailing emit
+            timeout = setTimeout(() => { timeout = null; }, 50);
+          }
+        }, 50);
+      } else {
+        lastArgs = args;
+      }
+    };
+
+    throttled.cancel = () => {
+      if (timeout) clearTimeout(timeout);
+      timeout = null;
+      lastArgs = null;
+    };
+
+    return throttled;
+  }, []);
+
   // Handle local changes and emit to socket
   const handleElementsChange = (newElementsOrUpdater) => {
      setPagesData(prev => {
@@ -114,7 +146,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit(socket, {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +183,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

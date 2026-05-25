@@ -41,6 +41,12 @@ io.on('connection', (socket) => {
       return;
     }
 
+    // 🛡️ Security Fix: Validate elements is an array and limit size to prevent App DoS
+    if (!Array.isArray(elements) || elements.length > 10000) {
+      console.warn(`[SECURITY] Invalid elements payload from socket ${socket.id}`);
+      return;
+    }
+
     if (!roomsData.has(roomId)) {
       roomsData.set(roomId, new Map());
     }

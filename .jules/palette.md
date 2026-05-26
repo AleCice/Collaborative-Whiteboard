@@ -1,0 +1,3 @@
+## 2023-10-27 - Remove misleading affordances and safeguard destructive actions
+**Learning:** In a heavily interactive whiteboard app, elements that appear interactive but aren't (like the frame counter in Topbar) cause frustration for screen reader and keyboard users. Additionally, instant destructive actions (like "Clear frame") without confirmation can easily lead to accidental data loss. Using `aria-pressed` on custom toolbars is critical for screen reader context on active states.
+**Action:** Always verify `cursor: 'pointer'` and hover states are only on truly interactive elements. Implement confirmation dialogs for all full-canvas destructive actions. Ensure all custom radio/toggle buttons use `aria-pressed` correctly to communicate active state.

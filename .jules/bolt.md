@@ -1,0 +1,3 @@
+## 2024-05-28 - Throttle high-frequency WebSocket emissions
+**Learning:** During continuous input actions like collaborative drawing, state updates occur at very high frequency. If each client state update directly triggers a WebSocket emission, it will flood the network and overload the backend.
+**Action:** Throttle WebSocket emissions inside the React state updater using `useMemo` with an empty dependency array `[]`. Crucially, ensure the custom throttle function includes trailing edge support to capture the final `lastArgs` after the pointer has stopped moving, and expose a `.cancel()` method to clear pending emissions before destructive local actions like clearing the page.

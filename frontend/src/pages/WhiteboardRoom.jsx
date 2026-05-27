@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -103,6 +103,41 @@ const WhiteboardRoom = () => {
     };
   }, [socket, roomId]);
 
+  // Throttle websocket emissions to avoid network flood during continuous drawing
+  /* eslint-disable react-hooks/immutability */
+  const throttledEmit = useMemo(() => {
+    let timeout = null;
+    let lastArgs = null;
+
+    const fn = (sock, rmId, pgId, elems) => {
+      if (sock) {
+        sock.emit('update-room-state', { roomId: rmId, pageId: pgId, elements: elems });
+      }
+    };
+
+    const throttled = (...args) => {
+      if (timeout) {
+        lastArgs = args;
+        return;
+      }
+      fn(...args);
+      timeout = setTimeout(() => {
+        timeout = null;
+        if (lastArgs) {
+          fn(...lastArgs);
+          lastArgs = null;
+        }
+      }, 50); // 50ms throttle with leading/trailing edges
+    };
+
+    throttled.cancel = () => {
+      if (timeout) clearTimeout(timeout);
+      timeout = null;
+      lastArgs = null;
+    };
+    return throttled;
+  }, []);
+
   // Handle local changes and emit to socket
   const handleElementsChange = (newElementsOrUpdater) => {
      setPagesData(prev => {
@@ -114,11 +149,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
+            throttledEmit(socket, roomId, pageIndex, nextElements);
         }
 
         return newState;
@@ -151,6 +182,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel(); // Cancel any pending draw updates before clearing
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

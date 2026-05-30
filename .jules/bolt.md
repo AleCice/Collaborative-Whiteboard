@@ -1,0 +1,3 @@
+## 2025-05-31 - [WebSocket Side-Effect Throttling in Updaters]
+**Learning:** For high-frequency collaborative drawing applications, standard side-effect handling via `useEffect` with throttles can lead to asynchronous state loss and races against incoming remote events.
+**Action:** Throttled WebSocket emissions must be placed directly inside the functional state updater (e.g. `setPagesData`) to guarantee access to the freshest `prev` state. Instantiate the throttle via `useMemo` (bypassing eslint via block comment `/* eslint-disable react-hooks/immutability */`) to maintain a stable reference and always execute `.cancel()` during destructive actions like page clear to avoid ghost data restoration.

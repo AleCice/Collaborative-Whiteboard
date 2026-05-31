@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 
 const SocketContext = createContext();
 
+/* eslint-disable react-refresh/only-export-components */
 export const useSocket = () => {
     return useContext(SocketContext);
 };
@@ -15,6 +16,7 @@ export const SocketProvider = ({ children }) => {
         // Use window.location.hostname or an env var. For this MVP we will hardcode localhost:3001
         // In a real environment, it would be the server url
         const newSocket = io('http://localhost:3001');
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSocket(newSocket);
 
         return () => newSocket.close();

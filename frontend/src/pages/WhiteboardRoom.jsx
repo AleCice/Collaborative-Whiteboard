@@ -1,10 +1,47 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
+
+function throttle(func, wait) {
+  let timeout = null;
+  let lastArgs = null;
+  let lastContext = null;
+
+  const throttled = function(...args) {
+    lastArgs = args;
+    lastContext = this;
+
+    if (!timeout) {
+      func.apply(lastContext, lastArgs);
+      lastArgs = null;
+      lastContext = null;
+
+      timeout = setTimeout(() => {
+        timeout = null;
+        if (lastArgs) {
+          func.apply(lastContext, lastArgs);
+          lastArgs = null;
+          lastContext = null;
+        }
+      }, wait);
+    }
+  };
+
+  throttled.cancel = function() {
+    if (timeout) {
+      clearTimeout(timeout);
+      timeout = null;
+    }
+    lastArgs = null;
+    lastContext = null;
+  };
+
+  return throttled;
+}
 
 const theme = createTheme({
   palette: {
@@ -44,6 +81,19 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  /* eslint-disable react-hooks/immutability */
+  const throttledEmit = useMemo(() => {
+    return throttle((socketInstance, room, page, elements) => {
+      if (socketInstance) {
+        socketInstance.emit('update-room-state', {
+          roomId: room,
+          pageId: page,
+          elements
+        });
+      }
+    }, 50);
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -113,13 +163,7 @@ const WhiteboardRoom = () => {
 
         const newState = { ...prev, [pageIndex]: nextElements };
 
-        if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
-        }
+        throttledEmit(socket, roomId, pageIndex, nextElements);
 
         return newState;
      });
@@ -151,6 +195,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

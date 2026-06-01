@@ -1,0 +1,3 @@
+## 2024-05-18 - [Misleading Affordances & A11y]
+**Learning:** The page counter was styled to look clickable (`cursor: pointer`, hover states) but was not interactive, which could confuse users. Additionally, tool buttons needed `aria-pressed` states for screen reader accessibility to announce the currently active tool. Finally, the destructive "clear frame" action lacked a confirmation dialog.
+**Action:** Always verify if styled elements are actually interactive. Remove pointer cursors from purely informational displays. Ensure toolbars communicate the active state of buttons via `aria-pressed`. Always wrap destructive actions in a confirmation dialog.

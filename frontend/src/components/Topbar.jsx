@@ -41,8 +41,6 @@ const Topbar = ({ pageIndex, totalPages, onNextPage, onPrevPage }) => {
             py: 0.5,
             bgcolor: '#e8f0fe',
             borderRadius: 1,
-            cursor: 'pointer',
-            '&:hover': { bgcolor: '#d2e3fc' }
           }}>
             <Typography variant="body2" sx={{ fontWeight: 500 }}>
               {pageIndex + 1} / {totalPages}

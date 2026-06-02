@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -104,6 +104,47 @@ const WhiteboardRoom = () => {
   }, [socket, roomId]);
 
   // Handle local changes and emit to socket
+  /* eslint-disable react-hooks/immutability */
+  const throttledEmit = useMemo(() => {
+    let timeoutId = null;
+    let lastArgs = null;
+
+    const emitFn = (socketInstance, rId, pId, elements) => {
+      if (timeoutId) {
+        lastArgs = [socketInstance, rId, pId, elements];
+        return;
+      }
+
+      // Leading edge
+      socketInstance.emit('update-room-state', {
+        roomId: rId,
+        pageId: pId,
+        elements
+      });
+
+      timeoutId = setTimeout(() => {
+        timeoutId = null;
+        // Trailing edge
+        if (lastArgs) {
+          const [s, r, p, e] = lastArgs;
+          lastArgs = null;
+          emitFn(s, r, p, e);
+        }
+      }, 50);
+    };
+
+    emitFn.cancel = () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      lastArgs = null;
+    };
+
+    return emitFn;
+  }, []);
+
+  // Handle local changes and emit to socket
   const handleElementsChange = (newElementsOrUpdater) => {
      setPagesData(prev => {
         const currentElements = prev[pageIndex] || [];
@@ -114,11 +155,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
+            throttledEmit(socket, roomId, pageIndex, nextElements);
         }
 
         return newState;
@@ -152,6 +189,7 @@ const WhiteboardRoom = () => {
 
   const handleClear = () => {
     if (socket) {
+        throttledEmit.cancel(); // Prevent trailing updates from restoring cleared data
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {
         setPagesData(prev => ({ ...prev, [pageIndex]: [] }));

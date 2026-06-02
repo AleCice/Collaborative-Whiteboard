@@ -1,0 +1,3 @@
+## 2024-05-24 - Throttling WebSocket emissions for continuous actions
+**Learning:** High-frequency events (like drawing points on pointermove) must be throttled to prevent flooding WebSocket channels, which can lead to UI stuttering and backend performance degradation. Specifically in a collaborative drawing context, a leading-and-trailing-edge throttle must be used. Also, pending trailing emits must be explicitly canceled on destructive actions (e.g., clear page) to avoid race conditions that bring back cleared data.
+**Action:** When implementing real-time continuous sync, always use a memoized throttle with leading+trailing execution, and attach a cancel method to cleanly abort queued emissions when conflicting direct actions occur.

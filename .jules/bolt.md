@@ -1,0 +1,3 @@
+## 2026-06-03 - [Throttle WebSocket emissions]
+**Learning:** High-frequency continuous input events (like drawing on the canvas via `pointermove`) broadcast over WebSockets without throttling will flood network bandwidth and cause backend CPU overload.
+**Action:** Implement a `useMemo`-based custom throttle function with leading/trailing edge support in the frontend to limit emissions (e.g., 50ms) and always ensure to cancel pending throttled emissions during destructive operations like page clearing to prevent "ghost data" from overriding the cleared state. Use an empty dependency array `[]` and pass dynamic values as arguments to avoid stale closures.

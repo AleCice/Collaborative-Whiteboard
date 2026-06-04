@@ -40,6 +40,9 @@ io.on('connection', (socket) => {
     if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
       return;
     }
+    if (!Array.isArray(elements) || elements.length > 50000) {
+      return;
+    }
 
     if (!roomsData.has(roomId)) {
       roomsData.set(roomId, new Map());

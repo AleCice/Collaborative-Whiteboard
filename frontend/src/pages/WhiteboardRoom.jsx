@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,56 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  /* eslint-disable react-hooks/immutability */
+  // ⚡ Bolt Performance Optimization:
+  // Throttles high-frequency WebSocket emissions (e.g., during continuous pointer drawing)
+  // to 50ms intervals. This prevents network bandwidth flooding and backend CPU exhaustion.
+  // Includes leading and trailing edge support to guarantee the latest state is sent,
+  // and a cancel method to prevent trailing "ghost" updates during destructive actions.
+  const throttledEmit = useMemo(() => {
+    let timeoutId = null;
+    let lastArgs = null;
+    let lastContext = null;
+    let lastRan = null;
+    const limit = 50;
+
+    const execute = () => {
+      if (lastArgs && lastContext) {
+        lastContext.emit('update-room-state', lastArgs);
+        lastRan = Date.now();
+        lastArgs = null;
+        lastContext = null;
+        timeoutId = null;
+      }
+    };
+
+    const throttled = (socketInstance, args) => {
+      if (!socketInstance) return;
+      lastArgs = args;
+      lastContext = socketInstance;
+      if (!lastRan) {
+        execute();
+      } else {
+        if (!timeoutId) {
+          const delay = limit - (Date.now() - lastRan);
+          timeoutId = setTimeout(execute, Math.max(delay, 0));
+        }
+      }
+    };
+
+    throttled.cancel = () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      lastArgs = null;
+      lastContext = null;
+      lastRan = null;
+    };
+
+    return throttled;
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,7 +164,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit(socket, {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +201,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

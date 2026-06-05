@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -60,6 +60,37 @@ const WhiteboardRoom = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Throttle utility to prevent flooding the network with continuous updates
+  /* eslint-disable react-hooks/exhaustive-deps */
+  const throttledEmit = useMemo(() => {
+    let timeout = null;
+    let lastArgs = null;
+
+    const emit = function (...args) {
+      lastArgs = args;
+
+      if (!timeout) {
+        socket?.emit(...args); // Leading edge
+        timeout = setTimeout(() => {
+          if (lastArgs && lastArgs !== args) {
+            socket?.emit(...lastArgs); // Trailing edge
+          }
+          timeout = null;
+        }, 50);
+      }
+    };
+
+    emit.cancel = () => {
+      if (timeout) {
+        clearTimeout(timeout);
+        timeout = null;
+      }
+      lastArgs = null;
+    };
+
+    return emit;
+  }, [socket]);
+
   // Socket setup
   useEffect(() => {
     if (!socket || !roomId) return;
@@ -114,7 +145,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit('update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +182,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel(); // Prevent pending trailing updates from restoring cleared items
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

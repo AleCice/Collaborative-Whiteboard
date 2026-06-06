@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -103,6 +103,43 @@ const WhiteboardRoom = () => {
     };
   }, [socket, roomId]);
 
+  // Performance Optimization: Throttle high-frequency drawing events to prevent network spam
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const throttledEmit = useMemo(() => {
+    let timeout = null;
+    let lastArgs = null;
+    let lastSocket = null;
+
+    const emit = (currentSocket, ...args) => {
+      lastArgs = args;
+      lastSocket = currentSocket;
+
+      if (!timeout) {
+        if (lastSocket) {
+          lastSocket.emit(...lastArgs);
+        }
+        lastArgs = null;
+        timeout = setTimeout(() => {
+          timeout = null;
+          if (lastArgs && lastSocket) {
+            lastSocket.emit(...lastArgs);
+            lastArgs = null;
+          }
+        }, 50);
+      }
+    };
+
+    emit.cancel = () => {
+      if (timeout) {
+        clearTimeout(timeout);
+        timeout = null;
+      }
+      lastArgs = null;
+    };
+
+    return emit;
+  }, []);
+
   // Handle local changes and emit to socket
   const handleElementsChange = (newElementsOrUpdater) => {
      setPagesData(prev => {
@@ -114,7 +151,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit(socket, 'update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +188,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

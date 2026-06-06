@@ -1,0 +1,3 @@
+## 2024-11-20 - Ensure destructive canvas actions require confirmation
+**Learning:** In a real-time collaborative environment, clearing the entire canvas is a highly destructive action. The `Clear frame` button in the `Toolbar` was executing this action immediately without any user confirmation, leading to potential accidental data loss. Furthermore, the active tool button lacked `aria-pressed` state tracking.
+**Action:** Always wrap highly destructive UI actions (like `clear-page`) in a confirmation `<Dialog>` explaining the consequences explicitly ("This action cannot be undone."). Additionally, ensure interactive tool palettes always utilize `aria-pressed` for screen-readers to convey active selection state.

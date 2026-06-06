@@ -1,4 +1,5 @@
-import { Paper, IconButton, Tooltip, Divider, Box } from '@mui/material';
+import { useState } from 'react';
+import { Paper, IconButton, Tooltip, Divider, Box, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import NearMeOutlinedIcon from '@mui/icons-material/NearMeOutlined';
 import CreateOutlinedIcon from '@mui/icons-material/CreateOutlined';
 import AutoFixHighOutlinedIcon from '@mui/icons-material/AutoFixHighOutlined';
@@ -9,6 +10,7 @@ import CropSquareOutlinedIcon from '@mui/icons-material/CropSquareOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 
 const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
+  const [openClearDialog, setOpenClearDialog] = useState(false);
 
   const tools = [
     { id: 'select', icon: <NearMeOutlinedIcon />, label: 'Select' },
@@ -21,6 +23,7 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
   ];
 
   return (
+    <>
     <Paper
       elevation={2}
       sx={{
@@ -42,6 +45,7 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
           <IconButton
             onClick={() => setSelectedTool(tool.id)}
             aria-label={tool.label}
+            aria-pressed={selectedTool === tool.id}
             sx={{
               mb: 0.5,
               bgcolor: selectedTool === tool.id ? '#e8f0fe' : 'transparent',
@@ -61,12 +65,38 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
       </Box>
 
       <Tooltip title="Clear frame" placement="right">
-        <IconButton onClick={onClear} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
+        <IconButton onClick={() => setOpenClearDialog(true)} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
           <DeleteOutlineIcon />
         </IconButton>
       </Tooltip>
 
     </Paper>
+
+    <Dialog
+      open={openClearDialog}
+      onClose={() => setOpenClearDialog(false)}
+      aria-labelledby="alert-dialog-title"
+      aria-describedby="alert-dialog-description"
+    >
+      <DialogTitle id="alert-dialog-title">
+        Clear frame?
+      </DialogTitle>
+      <DialogContent>
+        <DialogContentText id="alert-dialog-description">
+          This will remove all elements from the current frame. This action cannot be undone. Are you sure you want to proceed?
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setOpenClearDialog(false)}>Cancel</Button>
+        <Button onClick={() => {
+          onClear();
+          setOpenClearDialog(false);
+        }} autoFocus color="error">
+          Clear
+        </Button>
+      </DialogActions>
+    </Dialog>
+    </>
   );
 };
 

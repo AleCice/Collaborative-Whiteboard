@@ -41,6 +41,10 @@ io.on('connection', (socket) => {
       return;
     }
 
+    if (!Array.isArray(elements) || elements.length > 10000) {
+      return;
+    }
+
     if (!roomsData.has(roomId)) {
       roomsData.set(roomId, new Map());
     }

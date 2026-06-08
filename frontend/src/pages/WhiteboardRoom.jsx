@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
+import { throttle } from '../utils/throttle';
 
 const theme = createTheme({
   palette: {
@@ -44,6 +45,11 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+
+  const throttledEmit = useMemo(() => throttle((socketInstance, roomId, pageId, elements) => {
+    socketInstance.emit('update-room-state', { roomId, pageId, elements });
+  }, 50), []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,11 +120,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
+            throttledEmit(socket, roomId, pageIndex, nextElements);
         }
 
         return newState;
@@ -151,6 +153,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel(); // Prevent trailing emits from restoring ghost data
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

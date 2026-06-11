@@ -22,6 +22,9 @@ io.on('connection', (socket) => {
   console.log('User connected:', socket.id);
 
   socket.on('join-room', (roomId) => {
+    if (typeof roomId !== 'string') {
+      return;
+    }
     socket.join(roomId);
     console.log(`User ${socket.id} joined room ${roomId}`);
 
@@ -38,6 +41,9 @@ io.on('connection', (socket) => {
   socket.on('update-room-state', ({ roomId, pageId, elements }) => {
     // 🛡️ Security Fix: Validate inputs
     if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
+      return;
+    }
+    if (!Array.isArray(elements) || elements.length > 10000) {
       return;
     }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -30,6 +30,43 @@ const theme = createTheme({
   },
 });
 
+function createThrottle() {
+  let timeout = null;
+  let lastArgs = null;
+
+  const throttled = (...args) => {
+    lastArgs = args;
+
+    if (!timeout) {
+      const [socketInstance, payload] = lastArgs;
+      if (socketInstance) {
+         socketInstance.emit('update-room-state', payload);
+      }
+      lastArgs = null;
+      timeout = setTimeout(() => {
+        timeout = null;
+        if (lastArgs) {
+           const [sock, pay] = lastArgs;
+           if (sock) {
+              sock.emit('update-room-state', pay);
+           }
+           lastArgs = null;
+        }
+      }, 50);
+    }
+  };
+
+  throttled.cancel = () => {
+    if (timeout) {
+      clearTimeout(timeout);
+      timeout = null;
+    }
+    lastArgs = null;
+  };
+
+  return throttled;
+}
+
 const WhiteboardRoom = () => {
   const { roomId } = useParams();
   const socket = useSocket();
@@ -41,6 +78,8 @@ const WhiteboardRoom = () => {
 
   // We store elements per page: { [pageIndex]: [elements...] }
   const [pagesData, setPagesData] = useState({ 0: [] });
+
+  const throttledEmit = useMemo(() => createThrottle(), []);
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -114,7 +153,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit(socket, {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +190,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

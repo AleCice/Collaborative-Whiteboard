@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -43,6 +43,55 @@ const WhiteboardRoom = () => {
   const [pagesData, setPagesData] = useState({ 0: [] });
 
   const containerRef = useRef(null);
+
+  // ⚡ Bolt: Throttle socket emissions to prevent flooding network
+  // and overloading backend with rapid pointermove events.
+  // We use a ref to safely store mutable variables without triggering strict React 19 immutability linters.
+  const throttleRef = useRef({ timeoutId: null, lastArgs: null, lastCallTime: 0 });
+
+  const throttledEmit = useMemo(() => {
+    const limit = 50;
+
+    const execute = () => {
+      const state = throttleRef.current;
+      if (state.lastArgs) {
+        const [s, ...args] = state.lastArgs;
+        if (s) {
+           s.emit('update-room-state', ...args);
+        }
+        state.lastArgs = null;
+      }
+      state.lastCallTime = Date.now();
+      state.timeoutId = null;
+    };
+
+    const func = (...args) => {
+      const state = throttleRef.current;
+      state.lastArgs = args;
+      // eslint-disable-next-line react-hooks/purity
+      const now = Date.now();
+
+      if (!state.timeoutId) {
+        const timeSinceLastCall = now - state.lastCallTime;
+        if (timeSinceLastCall >= limit) {
+          execute();
+        } else {
+          state.timeoutId = setTimeout(execute, limit - timeSinceLastCall);
+        }
+      }
+    };
+
+    func.cancel = () => {
+      const state = throttleRef.current;
+      if (state.timeoutId) {
+        clearTimeout(state.timeoutId);
+        state.timeoutId = null;
+      }
+      state.lastArgs = null;
+    };
+
+    return func;
+  }, []);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
 
   useEffect(() => {
@@ -114,7 +163,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit(socket, {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -127,6 +176,7 @@ const WhiteboardRoom = () => {
 
   // Handlers
   const handleNextPage = () => {
+    throttledEmit.cancel();
     if (pageIndex === totalPages - 1) {
       const newTotalPages = totalPages + 1;
       setTotalPages(newTotalPages);
@@ -145,12 +195,14 @@ const WhiteboardRoom = () => {
   };
 
   const handlePrevPage = () => {
+    throttledEmit.cancel();
     if (pageIndex > 0) {
       setPageIndex(pageIndex - 1);
     }
   };
 
   const handleClear = () => {
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

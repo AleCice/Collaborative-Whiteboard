@@ -1,4 +1,5 @@
-import { Paper, IconButton, Tooltip, Divider, Box } from '@mui/material';
+import { useState } from 'react';
+import { Paper, IconButton, Tooltip, Divider, Box, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import NearMeOutlinedIcon from '@mui/icons-material/NearMeOutlined';
 import CreateOutlinedIcon from '@mui/icons-material/CreateOutlined';
 import AutoFixHighOutlinedIcon from '@mui/icons-material/AutoFixHighOutlined';
@@ -9,6 +10,12 @@ import CropSquareOutlinedIcon from '@mui/icons-material/CropSquareOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 
 const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
+  const [openClearDialog, setOpenClearDialog] = useState(false);
+
+  const handleClearConfirm = () => {
+    onClear();
+    setOpenClearDialog(false);
+  };
 
   const tools = [
     { id: 'select', icon: <NearMeOutlinedIcon />, label: 'Select' },
@@ -61,10 +68,34 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
       </Box>
 
       <Tooltip title="Clear frame" placement="right">
-        <IconButton onClick={onClear} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
+        <IconButton onClick={() => setOpenClearDialog(true)} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
           <DeleteOutlineIcon />
         </IconButton>
       </Tooltip>
+
+      <Dialog
+        open={openClearDialog}
+        onClose={() => setOpenClearDialog(false)}
+        aria-labelledby="alert-dialog-title"
+        aria-describedby="alert-dialog-description"
+      >
+        <DialogTitle id="alert-dialog-title">
+          {"Clear frame?"}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="alert-dialog-description">
+            This will permanently remove all elements from this frame. This action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenClearDialog(false)} color="primary">
+            Cancel
+          </Button>
+          <Button onClick={handleClearConfirm} color="error" autoFocus>
+            Clear
+          </Button>
+        </DialogActions>
+      </Dialog>
 
     </Paper>
   );

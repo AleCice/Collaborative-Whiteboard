@@ -1,0 +1,3 @@
+## 2024-05-24 - [Throttle high-frequency socket emissions]
+**Learning:** Unthrottled WebSocket emissions during high-frequency pointer events (like drawing on the canvas via `pointermove`) cause network bandwidth flooding and backend CPU overload.
+**Action:** Implement throttling (e.g., 50ms with leading/trailing edges) for frequent socket emissions. Custom throttle utilities used for WebSocket emissions must include leading and trailing edge support to prevent dropping the latest state updates, and should be instantiated using `useMemo` with an empty dependency array `[]` (using an external `useRef` to store mutable state for the throttle function closure).

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,55 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  const throttleTimeout = useRef(null);
+  const throttleLastArgs = useRef(null);
+  const throttleLastRun = useRef(0);
+
+  const throttledEmit = useMemo(() => {
+    const fn = (socketInstance, rId, pId, elements) => {
+      // eslint-disable-next-line react-hooks/purity
+      const now = Date.now();
+      const limit = 50;
+
+      throttleLastArgs.current = [socketInstance, rId, pId, elements];
+
+      if (throttleLastRun.current && now < throttleLastRun.current + limit) {
+        if (throttleTimeout.current) {
+          clearTimeout(throttleTimeout.current);
+        }
+        throttleTimeout.current = setTimeout(() => {
+
+          throttleLastRun.current = Date.now();
+          if (throttleLastArgs.current[0]) {
+             throttleLastArgs.current[0].emit('update-room-state', {
+                roomId: throttleLastArgs.current[1],
+                pageId: throttleLastArgs.current[2],
+                elements: throttleLastArgs.current[3]
+             });
+          }
+          throttleTimeout.current = null;
+        }, limit - (now - throttleLastRun.current));
+      } else {
+        throttleLastRun.current = now;
+        if (socketInstance) {
+          socketInstance.emit('update-room-state', { roomId: rId, pageId: pId, elements });
+        }
+      }
+    };
+
+    fn.cancel = () => {
+      if (throttleTimeout.current) {
+        clearTimeout(throttleTimeout.current);
+        throttleTimeout.current = null;
+      }
+      throttleLastArgs.current = null;
+      throttleLastRun.current = 0;
+    };
+
+    return fn;
+  }, []);
+
 
   useEffect(() => {
     const handleResize = () => {
@@ -113,13 +162,7 @@ const WhiteboardRoom = () => {
 
         const newState = { ...prev, [pageIndex]: nextElements };
 
-        if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
-        }
+        throttledEmit(socket, roomId, pageIndex, nextElements);
 
         return newState;
      });
@@ -151,6 +194,7 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

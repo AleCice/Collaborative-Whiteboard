@@ -1,0 +1,4 @@
+
+## 2024-06-14 - Throttle high-frequency WebSocket emissions
+**Learning:** Emitting WebSocket events synchronously on every `pointermove` during continuous interactions (like drawing) floods network bandwidth and spikes backend CPU. Since remote updates via sockets can cause state overwrites, emissions need to happen directly inside React local state updaters to ensure access to the freshest `prev` state without causing stale closures.
+**Action:** When throttling high-frequency inputs in React state updaters, use a custom throttle instantiated with `useMemo` (empty deps) and `useRef` for persisting closure state (like timeout IDs and latest arguments). Ensure the throttle supports leading/trailing edges so the final state is never dropped, and remember to `.cancel()` the throttle during destructive actions (like clearing the canvas) to avoid restoring ghost data.

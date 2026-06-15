@@ -1,0 +1,13 @@
+
+> backend@1.0.0 start
+> node server.js
+
+Backend server running on port 3001
+User connected: Ioc2ztWyY1ZHmB-3AAAC
+User Ioc2ztWyY1ZHmB-3AAAC joined room fb61d222-44c5-43e9-a061-8dffdac5fc00
+User Ioc2ztWyY1ZHmB-3AAAC joined room fb61d222-44c5-43e9-a061-8dffdac5fc00
+User disconnected: Ioc2ztWyY1ZHmB-3AAAC
+User connected: JX6LnRPhD8gGeLwHAAAF
+User JX6LnRPhD8gGeLwHAAAF joined room e6403344-5ef9-456b-8498-0e918ab07932
+User JX6LnRPhD8gGeLwHAAAF joined room e6403344-5ef9-456b-8498-0e918ab07932
+User disconnected: JX6LnRPhD8gGeLwHAAAF

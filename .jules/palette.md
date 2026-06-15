@@ -1,0 +1,3 @@
+## 2024-06-16 - Add confirmation dialog for destructive actions
+**Learning:** For destructive actions like clearing a whiteboard frame, immediate execution can lead to accidental data loss, which is a poor user experience. Using a confirmation dialog provides a safe buffer. Furthermore, for accessibility and safety, the `autoFocus` attribute should be placed on the least destructive option (e.g., the 'Cancel' button) rather than the destructive action button to prevent accidental keyboard triggers.
+**Action:** Always implement a confirmation mechanism (like an MUI Dialog) for irreversible actions and ensure focus is safely managed to prioritize cancellation.

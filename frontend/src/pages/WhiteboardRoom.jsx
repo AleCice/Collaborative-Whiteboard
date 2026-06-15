@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -33,6 +33,42 @@ const theme = createTheme({
 const WhiteboardRoom = () => {
   const { roomId } = useParams();
   const socket = useSocket();
+
+  // Keep a ref of the current socket so we can use it in throttledEmit
+  // without needing it as a dependency in useMemo
+  const socketRef = useRef(socket);
+  useEffect(() => {
+    socketRef.current = socket;
+  }, [socket]);
+
+  // Throttling state for high-frequency socket emissions
+  const throttleState = useRef({ timeoutId: null, lastArgs: null });
+
+  const throttledEmit = useMemo(() => {
+    return (...args) => {
+      if (!socketRef.current) return;
+      if (throttleState.current.timeoutId) {
+        throttleState.current.lastArgs = args;
+        return;
+      }
+
+      // Leading edge emit
+      socketRef.current.emit(...args);
+
+      const timeoutFn = () => {
+        if (throttleState.current.lastArgs) {
+          // Trailing edge emit
+          socketRef.current.emit(...throttleState.current.lastArgs);
+          throttleState.current.lastArgs = null;
+          throttleState.current.timeoutId = setTimeout(timeoutFn, 50);
+        } else {
+          throttleState.current.timeoutId = null;
+        }
+      };
+
+      throttleState.current.timeoutId = setTimeout(timeoutFn, 50);
+    };
+  }, []);
 
   // State
   const [selectedTool, setSelectedTool] = useState('draw');
@@ -114,7 +150,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit('update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +187,12 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    if (throttleState.current.timeoutId) {
+      clearTimeout(throttleState.current.timeoutId);
+      throttleState.current.timeoutId = null;
+    }
+    throttleState.current.lastArgs = null;
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

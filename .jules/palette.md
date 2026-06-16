@@ -1,0 +1,3 @@
+## 2024-05-24 - Added Confirmation Dialog for Destructive "Clear Frame" Action
+**Learning:** Native `window.confirm()` blocks the main thread and can provide a poor, jarring user experience, especially in collaborative real-time apps. Destructive actions like clearing a canvas require a non-blocking confirmation dialog to prevent accidental data loss.
+**Action:** Always prefer using the design system's existing modal/dialog components (e.g., MUI's `<Dialog>`) over native browser alerts/confirms. Ensure the safest option (e.g., "Cancel") has `autoFocus` so accidental "Enter" keypresses do not trigger the destructive action.

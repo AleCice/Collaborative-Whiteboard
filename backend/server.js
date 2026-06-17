@@ -36,8 +36,13 @@ io.on('connection', (socket) => {
   });
 
   socket.on('update-room-state', ({ roomId, pageId, elements }) => {
-    // 🛡️ Security Fix: Validate inputs
+    // 🛡️ Security Fix: Validate inputs and payload size to prevent DoS
     if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
+      return;
+    }
+
+    if (!Array.isArray(elements) || elements.length > 10000) {
+      console.warn(`[Security] Invalid or oversized elements payload from ${socket.id}`);
       return;
     }
 

@@ -1,0 +1,3 @@
+## 2024-05-24 - Confirmation Dialog for Destructive Actions
+**Learning:** Adding confirmation dialogs for destructive actions like clearing a frame is critical to prevent accidental data loss. Using `autoFocus` on the non-destructive option (e.g., 'Cancel') ensures that accidental keyboard input does not trigger the destructive action. Additionally, adding `aria-pressed` for active states on toolbars makes the interface significantly more accessible for screen readers.
+**Action:** When creating new UI components that involve destructive actions, always implement a confirmation dialog using existing MUI `Dialog` components rather than `window.confirm()`. Ensure the safest option has `autoFocus` and active toolbar buttons have `aria-pressed` states.

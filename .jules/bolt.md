@@ -1,0 +1,3 @@
+## 2024-06-19 - [Throttling High-Frequency Continuous Input Events]
+**Learning:** High-frequency continuous input events, such as continuous pointer movement while drawing on a canvas, can flood network bandwidth and overload the backend server with rapid socket emissions, causing significant performance bottlenecks. Standard debouncing misses intermediate state updates, leading to visual lags.
+**Action:** Implement trailing and leading edge throttling using `useMemo` and `useRef` to maintain a stable reference to the throttling function and capture the latest state updates to avoid stale closures. Pass dynamic variables as arguments. Cancel the throttle during destructive actions (e.g., clearing the page) to prevent the trailing execution from overriding the action.

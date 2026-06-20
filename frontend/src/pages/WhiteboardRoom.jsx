@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,28 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // Throttle state for socket emissions
+  const emitThrottleState = useRef({ timeoutId: null, lastArgs: null });
+
+  const throttledEmit = useMemo(() => {
+    return (eventName, data) => {
+      emitThrottleState.current.lastArgs = [eventName, data];
+      if (!emitThrottleState.current.timeoutId) {
+        // Leading edge
+        socket?.emit(...emitThrottleState.current.lastArgs);
+        emitThrottleState.current.lastArgs = null;
+        emitThrottleState.current.timeoutId = setTimeout(() => {
+          emitThrottleState.current.timeoutId = null;
+          if (emitThrottleState.current.lastArgs) {
+             // Trailing edge
+             socket?.emit(...emitThrottleState.current.lastArgs);
+             emitThrottleState.current.lastArgs = null;
+          }
+        }, 50);
+      }
+    };
+  }, [socket]); // socket is required here to prevent stale closure if it changes
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,7 +136,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit('update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -152,6 +174,13 @@ const WhiteboardRoom = () => {
 
   const handleClear = () => {
     if (socket) {
+        // Cancel any pending throttled emits so they don't overwrite the clear
+        if (emitThrottleState.current.timeoutId) {
+            clearTimeout(emitThrottleState.current.timeoutId);
+            emitThrottleState.current.timeoutId = null;
+        }
+        emitThrottleState.current.lastArgs = null;
+
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {
         setPagesData(prev => ({ ...prev, [pageIndex]: [] }));

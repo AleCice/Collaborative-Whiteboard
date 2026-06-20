@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { Stage, Layer, Rect, Circle, Text, Path, Image as KonvaImage } from 'react-konva';
 import { getStroke } from 'perfect-freehand';
 

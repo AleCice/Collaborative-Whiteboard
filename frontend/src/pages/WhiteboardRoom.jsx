@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+import { useState, useEffect, useRef } from 'react';
+import { Box, CssBaseline, ThemeProvider, createTheme, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
 import CanvasArea from '../components/CanvasArea';
@@ -38,6 +38,7 @@ const WhiteboardRoom = () => {
   const [selectedTool, setSelectedTool] = useState('draw');
   const [pageIndex, setPageIndex] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
 
   // We store elements per page: { [pageIndex]: [elements...] }
   const [pagesData, setPagesData] = useState({ 0: [] });
@@ -151,11 +152,16 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    setIsClearDialogOpen(true);
+  };
+
+  const confirmClear = () => {
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {
         setPagesData(prev => ({ ...prev, [pageIndex]: [] }));
     }
+    setIsClearDialogOpen(false);
   };
 
   const currentElements = pagesData[pageIndex] || [];
@@ -189,6 +195,30 @@ const WhiteboardRoom = () => {
           </Box>
         </Box>
       </Box>
+
+      <Dialog
+        open={isClearDialogOpen}
+        onClose={() => setIsClearDialogOpen(false)}
+        aria-labelledby="clear-dialog-title"
+        aria-describedby="clear-dialog-description"
+      >
+        <DialogTitle id="clear-dialog-title">
+          Clear frame?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="clear-dialog-description">
+            Are you sure you want to clear this frame? This action will remove all elements and cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setIsClearDialogOpen(false)} autoFocus>
+            Cancel
+          </Button>
+          <Button onClick={confirmClear} color="error">
+            Clear
+          </Button>
+        </DialogActions>
+      </Dialog>
     </ThemeProvider>
   );
 };

@@ -1,0 +1,3 @@
+## 2024-06-21 - Throttle WebSocket emissions on drawing
+**Learning:** High-frequency continuous input events (like drawing on the canvas via pointermove) trigger state updates that broadcast over WebSockets, potentially flooding network bandwidth and overloading the backend CPU. Emitting direct socket events from a React state updater causes a race condition and heavy load.
+**Action:** Use a `useMemo`-based throttle with leading/trailing edges and an empty dependency array `[]`. Manage mutable variables (like timeout IDs and arguments) inside `useMemo` using an outer `useRef` to safely persist state and prevent "Cannot modify local variables after render completes" errors in React 19. Ensure the throttle is canceled on destructive actions (like clearing the page).

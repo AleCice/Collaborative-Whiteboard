@@ -1,4 +1,5 @@
-import { Paper, IconButton, Tooltip, Divider, Box } from '@mui/material';
+import { Fragment, useState } from 'react';
+import { Paper, IconButton, Tooltip, Divider, Box, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import NearMeOutlinedIcon from '@mui/icons-material/NearMeOutlined';
 import CreateOutlinedIcon from '@mui/icons-material/CreateOutlined';
 import AutoFixHighOutlinedIcon from '@mui/icons-material/AutoFixHighOutlined';
@@ -9,6 +10,7 @@ import CropSquareOutlinedIcon from '@mui/icons-material/CropSquareOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 
 const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
 
   const tools = [
     { id: 'select', icon: <NearMeOutlinedIcon />, label: 'Select' },
@@ -21,8 +23,9 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
   ];
 
   return (
-    <Paper
-      elevation={2}
+    <Fragment>
+      <Paper
+        elevation={2}
       sx={{
         position: 'fixed',
         left: 16,
@@ -60,13 +63,38 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
         <Divider />
       </Box>
 
-      <Tooltip title="Clear frame" placement="right">
-        <IconButton onClick={onClear} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
-          <DeleteOutlineIcon />
-        </IconButton>
-      </Tooltip>
+        <Tooltip title="Clear frame" placement="right">
+          <IconButton onClick={() => setClearDialogOpen(true)} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
+            <DeleteOutlineIcon />
+          </IconButton>
+        </Tooltip>
 
-    </Paper>
+      </Paper>
+
+      <Dialog
+        open={clearDialogOpen}
+        onClose={() => setClearDialogOpen(false)}
+        aria-labelledby="alert-dialog-title"
+        aria-describedby="alert-dialog-description"
+      >
+        <DialogTitle id="alert-dialog-title">
+          {"Clear frame?"}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText id="alert-dialog-description">
+            Are you sure you want to clear the entire frame? This action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setClearDialogOpen(false)} autoFocus>
+            Cancel
+          </Button>
+          <Button onClick={() => { onClear(); setClearDialogOpen(false); }} color="error">
+            Clear
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Fragment>
   );
 };
 

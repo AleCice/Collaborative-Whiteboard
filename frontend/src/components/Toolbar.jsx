@@ -1,4 +1,5 @@
-import { Paper, IconButton, Tooltip, Divider, Box } from '@mui/material';
+import { useState, Fragment } from 'react';
+import { Paper, IconButton, Tooltip, Divider, Box, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import NearMeOutlinedIcon from '@mui/icons-material/NearMeOutlined';
 import CreateOutlinedIcon from '@mui/icons-material/CreateOutlined';
 import AutoFixHighOutlinedIcon from '@mui/icons-material/AutoFixHighOutlined';
@@ -9,6 +10,14 @@ import CropSquareOutlinedIcon from '@mui/icons-material/CropSquareOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 
 const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
+
+  const handleClearClick = () => setClearDialogOpen(true);
+  const handleClearCancel = () => setClearDialogOpen(false);
+  const handleClearConfirm = () => {
+    onClear();
+    setClearDialogOpen(false);
+  };
 
   const tools = [
     { id: 'select', icon: <NearMeOutlinedIcon />, label: 'Select' },
@@ -21,10 +30,11 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
   ];
 
   return (
-    <Paper
-      elevation={2}
-      sx={{
-        position: 'fixed',
+    <Fragment>
+      <Paper
+        elevation={2}
+        sx={{
+          position: 'fixed',
         left: 16,
         top: '50%',
         transform: 'translateY(-50%)',
@@ -60,13 +70,36 @@ const Toolbar = ({ selectedTool, setSelectedTool, onClear }) => {
         <Divider />
       </Box>
 
-      <Tooltip title="Clear frame" placement="right">
-        <IconButton onClick={onClear} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
-          <DeleteOutlineIcon />
-        </IconButton>
-      </Tooltip>
+        <Tooltip title="Clear frame" placement="right">
+          <IconButton onClick={handleClearClick} aria-label="Clear frame" sx={{ color: '#5f6368', '&:hover': { bgcolor: '#f1f3f4' }}}>
+            <DeleteOutlineIcon />
+          </IconButton>
+        </Tooltip>
 
-    </Paper>
+      </Paper>
+
+      <Dialog
+        open={clearDialogOpen}
+        onClose={handleClearCancel}
+        aria-labelledby="clear-dialog-title"
+        aria-describedby="clear-dialog-description"
+      >
+        <DialogTitle id="clear-dialog-title">Clear this frame?</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="clear-dialog-description">
+            This will permanently remove all elements from the current frame for everyone. This action cannot be undone.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleClearCancel} autoFocus color="primary">
+            Cancel
+          </Button>
+          <Button onClick={handleClearConfirm} color="error" variant="contained" aria-label="Confirm clear frame">
+            Clear Frame
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Fragment>
   );
 };
 

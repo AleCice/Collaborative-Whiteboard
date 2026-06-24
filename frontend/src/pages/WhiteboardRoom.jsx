@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -103,6 +103,29 @@ const WhiteboardRoom = () => {
     };
   }, [socket, roomId]);
 
+  // ⚡ Bolt: Custom throttle to limit WebSocket emission frequency (saves bandwidth and CPU)
+  const throttleRef = useRef({ timeout: null, lastArgs: null });
+  const throttledEmit = useMemo(() => {
+    return (currentSocket, ...args) => {
+      if (!throttleRef.current.timeout) {
+        // Leading edge: emit immediately using the passed socket instance
+        currentSocket?.emit(...args);
+        throttleRef.current.lastArgs = null;
+        throttleRef.current.timeout = setTimeout(() => {
+          throttleRef.current.timeout = null;
+          // Trailing edge: emit the last captured args using the socket if any occurred
+          if (throttleRef.current.lastArgs) {
+             const { savedSocket, savedArgs } = throttleRef.current.lastArgs;
+             savedSocket?.emit(...savedArgs);
+          }
+        }, 50);
+      } else {
+        // Capture socket and args for trailing edge
+        throttleRef.current.lastArgs = { savedSocket: currentSocket, savedArgs: args };
+      }
+    };
+  }, []); // Empty deps is fully correct; socket is passed dynamically to avoid stale closures.
+
   // Handle local changes and emit to socket
   const handleElementsChange = (newElementsOrUpdater) => {
      setPagesData(prev => {
@@ -114,7 +137,9 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            // ⚡ Bolt: Use throttled emit to prevent flooding the network during pointermove.
+            // Pass the current socket reference to avoid stale closures in the throttled utility.
+            throttledEmit(socket, 'update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +176,13 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // Cancel any pending throttled emissions to prevent restoring ghost data
+    if (throttleRef.current.timeout) {
+        clearTimeout(throttleRef.current.timeout);
+        throttleRef.current.timeout = null;
+        throttleRef.current.lastArgs = null;
+    }
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

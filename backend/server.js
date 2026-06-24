@@ -41,6 +41,13 @@ io.on('connection', (socket) => {
       return;
     }
 
+    // 🛡️ Security Fix: Prevent Application DoS / Memory Exhaustion
+    // Validate that elements is an array and restrict its size
+    if (!Array.isArray(elements) || elements.length > 50000) {
+      console.warn(`[Security] Dropped invalid or excessively large payload from ${socket.id}`);
+      return;
+    }
+
     if (!roomsData.has(roomId)) {
       roomsData.set(roomId, new Map());
     }

@@ -1,0 +1,3 @@
+## 2024-06-27 - Throttle High-Frequency Websocket Events
+**Learning:** High-frequency React state updates (like mouse movements on a canvas) trigger synchronous WebSocket emissions, causing severe network flooding and backend CPU bottlenecks. Placing throttled emissions inside functional state updaters requires a `useMemo` hook with an empty dependency array and a `useRef` for persistent variables (timeout IDs/arguments) to appease React 19's strict purity linters.
+**Action:** Use a custom throttle utility with leading/trailing edge support and a ref for mutable state when handling high-frequency continuous inputs.

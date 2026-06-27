@@ -37,7 +37,10 @@ io.on('connection', (socket) => {
 
   socket.on('update-room-state', ({ roomId, pageId, elements }) => {
     // 🛡️ Security Fix: Validate inputs
-    if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
+    if (typeof roomId !== 'string' || (typeof pageId !== 'number' && typeof pageId !== 'string')) {
+      return;
+    }
+    if (!Array.isArray(elements) || elements.length > 50000) {
       return;
     }
 

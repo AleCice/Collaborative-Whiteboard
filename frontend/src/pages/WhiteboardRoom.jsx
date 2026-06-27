@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,37 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt: Ref to hold mutable throttle state across renders for useMemo
+  const throttleState = useRef({
+    timeout: null,
+    lastArgs: null,
+  });
+
+  const emitThrottled = useMemo(() => {
+    return (socketInstance, eventName, payload) => {
+      const wait = 50; // 50ms throttle window
+      const state = throttleState.current;
+
+      if (!state.timeout) {
+        // Leading edge: emit immediately and clear pending args
+        state.lastArgs = null;
+        socketInstance?.emit(eventName, payload);
+
+        state.timeout = setTimeout(() => {
+          state.timeout = null;
+          // Trailing edge: emit if new events occurred during timeout
+          if (state.lastArgs) {
+            socketInstance?.emit(state.lastArgs.eventName, state.lastArgs.payload);
+            state.lastArgs = null;
+          }
+        }, wait);
+      } else {
+        // Capture for trailing edge
+        state.lastArgs = { eventName, payload };
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -100,6 +131,11 @@ const WhiteboardRoom = () => {
        socket.off('room-state');
        socket.off('room-state-updated');
        socket.off('page-cleared');
+
+       // ⚡ Bolt: Clear timeout on unmount to prevent memory leaks or state updates on unmounted component
+       if (throttleState.current.timeout) {
+         clearTimeout(throttleState.current.timeout); // eslint-disable-line react-hooks/exhaustive-deps
+       }
     };
   }, [socket, roomId]);
 
@@ -114,7 +150,8 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            // ⚡ Bolt: Use throttled emission to prevent network congestion during rapid drawing
+            emitThrottled(socket, 'update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +188,13 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // ⚡ Bolt: Clear pending throttled emits to prevent ghost trailing emissions from restoring the cleared page
+    if (throttleState.current.timeout) {
+      clearTimeout(throttleState.current.timeout);
+      throttleState.current.timeout = null;
+    }
+    throttleState.current.lastArgs = null;
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

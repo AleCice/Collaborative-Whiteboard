@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,28 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt: Throttled emit to prevent flooding the socket during rapid drawing
+  // Expected impact: Significantly reduces outgoing websocket messages per second while drawing.
+  const throttleRef = useRef({ timeout: null, lastArgs: null });
+  const emitUpdateThrottled = useMemo(() => {
+    return (currentSocket, ...args) => {
+      const state = throttleRef.current;
+      if (state.timeout) {
+        state.lastArgs = args;
+        return;
+      }
+      currentSocket?.emit('update-room-state', ...args);
+      state.timeout = setTimeout(() => {
+        state.timeout = null;
+        if (state.lastArgs) {
+          const nextArgs = state.lastArgs;
+          state.lastArgs = null;
+          currentSocket?.emit('update-room-state', ...nextArgs);
+        }
+      }, 50);
+    };
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,7 +136,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            emitUpdateThrottled(socket, {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +173,13 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // ⚡ Bolt: Cancel throttle to prevent ghost data from being sent after a clear
+    if (throttleRef.current.timeout) {
+        clearTimeout(throttleRef.current.timeout);
+        throttleRef.current.timeout = null;
+        throttleRef.current.lastArgs = null;
+    }
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

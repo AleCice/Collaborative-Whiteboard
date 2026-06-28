@@ -1,3 +1,7 @@
 ## 2024-05-24 - Icon-only Buttons Need ARIA Labels
 **Learning:** Found several icon-only buttons (like Previous/Next frame, Options, and Toolbar tools) using Material UI's `IconButton` component that didn't have `aria-label` attributes. While `Tooltip` provides hover context for sighted users, it's not enough for screen reader accessibility natively without an `aria-label` directly on the interactive element. This is a common accessibility issue specifically in this app's components, where tooltips are assumed to handle all accessibility needs.
 **Action:** Always add explicit `aria-label` attributes to `IconButton` components, even if they are wrapped in a `Tooltip`. Also, ensure icon-only buttons always have a `Tooltip` for visual clarity.
+
+## 2024-05-24 - Destructive Actions Need Confirmation and Safe Defaults
+**Learning:** The "Clear frame" action in the whiteboard is destructive and irreversible, but was previously executing immediately upon click. This is a poor UX as accidental clicks result in data loss. Additionally, when implementing confirmation dialogs for such actions, it is crucial for accessibility and keyboard navigation safety to place `autoFocus` on the non-destructive "Cancel" option, rather than the destructive action itself.
+**Action:** Always implement a confirmation dialog (e.g., using Material UI's `Dialog`) for destructive actions. Ensure the dialog has a clear explanation, and strictly apply `autoFocus` to the safest option (Cancel) to prevent accidental confirmation via keyboard.

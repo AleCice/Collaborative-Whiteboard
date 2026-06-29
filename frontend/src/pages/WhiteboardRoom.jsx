@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,29 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt: Store throttle state in a ref to avoid stale closures in useMemo and satisfy strict React 19 rules
+  const throttleState = useRef({ timeout: null, lastArgs: null });
+
+  // ⚡ Bolt: Throttle high-frequency WebSocket updates (like mouse tracking) to prevent network congestion
+  // and browser freezes. Empty dependency array ensures a stable reference.
+  const emitThrottled = useMemo(() => {
+    return (sock, ...args) => {
+      if (throttleState.current.timeout) {
+        throttleState.current.lastArgs = args;
+      } else {
+        sock.emit(...args);
+        throttleState.current.lastArgs = null;
+        throttleState.current.timeout = setTimeout(() => {
+          if (throttleState.current.lastArgs) {
+            sock.emit(...throttleState.current.lastArgs);
+          }
+          throttleState.current.timeout = null;
+          throttleState.current.lastArgs = null;
+        }, 50); // 50ms = ~20 FPS network emission rate, plenty fast for fluid visual updates
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,7 +137,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            emitThrottled(socket, 'update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +174,13 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // Cancel any pending throttled emits to prevent ghost data from reappearing after clear
+    if (throttleState.current.timeout) {
+        clearTimeout(throttleState.current.timeout);
+        throttleState.current.timeout = null;
+    }
+    throttleState.current.lastArgs = null;
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

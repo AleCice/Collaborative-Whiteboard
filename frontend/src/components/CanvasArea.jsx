@@ -1,4 +1,5 @@
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import { useRef, useState, useEffect } from 'react';
+import { Fragment } from 'react';
 import { Stage, Layer, Rect, Circle, Text, Path, Image as KonvaImage } from 'react-konva';
 import { getStroke } from 'perfect-freehand';
 
@@ -252,7 +253,7 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
             );
           } else if (el.type === 'sticky') {
             return (
-              <React.Fragment key={el.id}>
+              <Fragment key={el.id}>
                 <Rect
                   x={el.x}
                   y={el.y}
@@ -270,7 +271,7 @@ const CanvasArea = ({ elements, setElements, selectedTool, containerWidth, conta
                   fill="#000"
                   width={el.width - 20}
                 />
-              </React.Fragment>
+              </Fragment>
             );
           } else if (el.type === 'image') {
               return <URLImage key={el.id} image={el} />;

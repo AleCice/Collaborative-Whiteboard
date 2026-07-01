@@ -43,6 +43,41 @@ const WhiteboardRoom = () => {
   const [pagesData, setPagesData] = useState({ 0: [] });
 
   const containerRef = useRef(null);
+
+  // Throttle references and implementation
+  const throttleTimeoutRef = useRef(null);
+  const throttleLastArgsRef = useRef(null);
+
+  const throttledEmit = React.useMemo(() => {
+    const fn = (sock, payload) => {
+      throttleLastArgsRef.current = payload;
+
+      if (!throttleTimeoutRef.current) {
+        // Leading edge emit
+        sock?.emit('update-room-state', throttleLastArgsRef.current);
+        throttleLastArgsRef.current = null;
+
+        throttleTimeoutRef.current = setTimeout(() => {
+          throttleTimeoutRef.current = null;
+          // Trailing edge emit
+          if (throttleLastArgsRef.current) {
+            sock?.emit('update-room-state', throttleLastArgsRef.current);
+            throttleLastArgsRef.current = null;
+          }
+        }, 50); // 50ms throttle
+      }
+    };
+
+    fn.cancel = () => {
+      if (throttleTimeoutRef.current) {
+        clearTimeout(throttleTimeoutRef.current);
+        throttleTimeoutRef.current = null;
+      }
+      throttleLastArgsRef.current = null;
+    };
+
+    return fn;
+  }, []);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
 
   useEffect(() => {
@@ -113,8 +148,11 @@ const WhiteboardRoom = () => {
 
         const newState = { ...prev, [pageIndex]: nextElements };
 
+        // ⚡ Bolt: Throttled websocket emission to reduce bandwidth and server load
+        // Applying throttle inside state updater prevents async state loss races
         if (socket) {
-            socket.emit('update-room-state', {
+            // Use stable reference and spread args directly on socket
+            throttledEmit(socket, {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +189,8 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // ⚡ Bolt: Cancel throttle to prevent trailing emits restoring ghost data
+    throttledEmit.cancel();
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

@@ -2,3 +2,7 @@
 **Vulnerability:** Found a prototype pollution vulnerability in `backend/server.js` where the `update-room-state` event uses client-provided `roomId` and `pageId` strings directly as keys on the in-memory `roomsData` object.
 **Learning:** Even simple in-memory key-value stores in Node.js are vulnerable to prototype pollution if keys come directly from user input (like socket events) and the objects are created with `{}`, allowing `__proto__` to be used as a key.
 **Prevention:** Use `Object.create(null)` for dictionaries/maps where keys are user-supplied, use ES6 `Map`, or validate keys to explicitly reject `__proto__`, `constructor`, and `prototype`.
+## 2024-05-13 - [Direct Destructuring of Socket.io Null Payloads Crash]
+**Vulnerability:** Found a denial of service (DoS) vulnerability in `backend/server.js` where socket events directly destructured payloads from arguments (e.g., `socket.on('event', ({ prop }) => ...)`). A malicious client could send `null` as the payload, crashing the entire Node.js server with a synchronous `TypeError`.
+**Learning:** Destructuring is an implicit object property access. Attempting to destructure `null` or `undefined` throws an immediate, synchronous `TypeError` that bypasses normal error handling and crashes the process. Never trust client-provided payloads to be objects.
+**Prevention:** Accept a single `payload` argument in socket event handlers, validate it (`if (!payload || typeof payload !== 'object') return;`), and then explicitly destructure properties safely inside the function body.

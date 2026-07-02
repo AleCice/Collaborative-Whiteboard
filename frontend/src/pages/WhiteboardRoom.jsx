@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,43 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt: Store mutable throttle state in a ref to avoid React 19 local variable closure issues
+  const throttleRef = useRef({ timeoutId: null, lastArgs: null });
+
+  // ⚡ Bolt: Clear timeout on unmount to prevent ghost emits
+  useEffect(() => {
+    return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      clearTimeout(throttleRef.current.timeoutId);
+    };
+  }, []);
+
+  // ⚡ Bolt: Throttled emit function with leading & trailing edge support
+  const throttledEmit = useMemo(() => {
+    return (...args) => {
+      // Always capture the most recent event data
+      throttleRef.current.lastArgs = args;
+
+      if (!throttleRef.current.timeoutId) {
+        // Leading edge: execute immediately
+        const [sock, eventName, payload] = throttleRef.current.lastArgs;
+        sock?.emit(eventName, payload);
+        throttleRef.current.lastArgs = null; // Clear to prevent duplicate trailing emit
+
+        // Start the throttle window (e.g., 50ms)
+        throttleRef.current.timeoutId = setTimeout(() => {
+          throttleRef.current.timeoutId = null;
+          // Trailing edge: execute if new events occurred during the window
+          if (throttleRef.current.lastArgs) {
+            const [delayedSock, delayedEventName, delayedPayload] = throttleRef.current.lastArgs;
+            delayedSock?.emit(delayedEventName, delayedPayload);
+            throttleRef.current.lastArgs = null;
+          }
+        }, 50);
+      }
+    };
+  }, []); // Empty deps: captures no outer variables
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,7 +151,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledEmit(socket, 'update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
@@ -151,6 +188,11 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // ⚡ Bolt: Cancel any pending throttled emits before clearing to prevent ghost data
+    clearTimeout(throttleRef.current.timeoutId);
+    throttleRef.current.timeoutId = null;
+    throttleRef.current.lastArgs = null;
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

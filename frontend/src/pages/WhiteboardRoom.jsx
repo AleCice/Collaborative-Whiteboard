@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,36 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt: Throttling socket emission state
+  const throttleState = useRef({ timeout: null, lastArgs: null });
+  const emitUpdateThrottled = useMemo(() => {
+    const limit = 50; // Throttle to ~20 FPS network updates
+    return (socketToUse, roomIdToUse, pageId, elements) => {
+      if (!socketToUse) return;
+
+      const args = [socketToUse, roomIdToUse, pageId, elements];
+
+      if (!throttleState.current.timeout) {
+        // Leading edge emit
+        socketToUse.emit('update-room-state', { roomId: roomIdToUse, pageId, elements });
+        throttleState.current.lastArgs = null;
+
+        throttleState.current.timeout = setTimeout(() => {
+          // Trailing edge emit if there were events during the timeout
+          if (throttleState.current.lastArgs) {
+            const [s, rId, pId, els] = throttleState.current.lastArgs;
+            s.emit('update-room-state', { roomId: rId, pageId: pId, elements: els });
+          }
+          throttleState.current.timeout = null;
+          throttleState.current.lastArgs = null;
+        }, limit);
+      } else {
+        // Capture latest for trailing edge
+        throttleState.current.lastArgs = args;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -113,13 +143,8 @@ const WhiteboardRoom = () => {
 
         const newState = { ...prev, [pageIndex]: nextElements };
 
-        if (socket) {
-            socket.emit('update-room-state', {
-                roomId,
-                pageId: pageIndex,
-                elements: nextElements
-            });
-        }
+        // ⚡ Bolt: Throttle socket emission to prevent flooding the network on draw
+        emitUpdateThrottled(socket, roomId, pageIndex, nextElements);
 
         return newState;
      });
@@ -151,6 +176,13 @@ const WhiteboardRoom = () => {
   };
 
   const handleClear = () => {
+    // ⚡ Bolt: Clear pending throttle to prevent ghost data restoration after clear
+    if (throttleState.current.timeout) {
+      clearTimeout(throttleState.current.timeout);
+      throttleState.current.timeout = null;
+      throttleState.current.lastArgs = null;
+    }
+
     if (socket) {
         socket.emit('clear-page', { roomId, pageId: pageIndex });
     } else {

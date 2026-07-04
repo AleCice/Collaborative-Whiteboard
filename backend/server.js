@@ -35,7 +35,9 @@ io.on('connection', (socket) => {
     socket.emit('room-state', Object.fromEntries(roomStateMap));
   });
 
-  socket.on('update-room-state', ({ roomId, pageId, elements }) => {
+  socket.on('update-room-state', (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    const { roomId, pageId, elements } = payload;
     // 🛡️ Security Fix: Validate inputs
     if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
       return;
@@ -57,7 +59,9 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('room-state-updated', { pageId, elements });
   });
 
-  socket.on('clear-page', ({ roomId, pageId }) => {
+  socket.on('clear-page', (payload) => {
+     if (!payload || typeof payload !== 'object') return;
+     const { roomId, pageId } = payload;
      if (typeof roomId !== 'string' || typeof pageId !== 'number' && typeof pageId !== 'string') {
          return;
      }

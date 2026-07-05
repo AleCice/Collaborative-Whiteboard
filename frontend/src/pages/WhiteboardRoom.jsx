@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,28 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt: Throttler state
+  const throttleTimeoutId = useRef(null);
+  const throttleLastArgs = useRef(null);
+
+  // ⚡ Bolt: Throttle WebSocket updates to 50ms (20 FPS) to reduce network overhead
+  const throttledSocketEmit = useMemo(() => {
+    return (s, ...args) => {
+      if (throttleTimeoutId.current) {
+        throttleLastArgs.current = args;
+        return;
+      }
+      s?.emit(...args);
+      throttleTimeoutId.current = setTimeout(() => {
+        throttleTimeoutId.current = null;
+        if (throttleLastArgs.current) {
+          s?.emit(...throttleLastArgs.current);
+          throttleLastArgs.current = null;
+        }
+      }, 50);
+    };
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -114,7 +136,7 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            throttledSocketEmit(socket, 'update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements

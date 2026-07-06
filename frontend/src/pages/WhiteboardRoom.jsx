@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -44,6 +44,10 @@ const WhiteboardRoom = () => {
 
   const containerRef = useRef(null);
   const [dimensions, setDimensions] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  // ⚡ Bolt: Throttling refs for WebSocket emissions to prevent network flooding during rapid drawing
+  const throttleTimeoutRef = useRef(null);
+  const lastArgsRef = useRef(null);
 
   useEffect(() => {
     const handleResize = () => {
@@ -113,12 +117,30 @@ const WhiteboardRoom = () => {
 
         const newState = { ...prev, [pageIndex]: nextElements };
 
+        // ⚡ Bolt: Throttle emission to reduce network load, ensuring trailing edge
         if (socket) {
-            socket.emit('update-room-state', {
+            const emitData = {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
-            });
+            };
+
+            if (throttleTimeoutRef.current === null) {
+                // Leading edge emit
+                socket.emit('update-room-state', emitData);
+                lastArgsRef.current = null;
+                throttleTimeoutRef.current = setTimeout(() => {
+                    if (lastArgsRef.current) {
+                        // Trailing edge emit if there were updates during timeout
+                        socket.emit('update-room-state', lastArgsRef.current);
+                        lastArgsRef.current = null;
+                    }
+                    throttleTimeoutRef.current = null;
+                }, 50); // 50ms throttle
+            } else {
+                // Capture latest data for trailing edge
+                lastArgsRef.current = emitData;
+            }
         }
 
         return newState;

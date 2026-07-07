@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import Topbar from '../components/Topbar';
 import Toolbar from '../components/Toolbar';
@@ -60,6 +60,39 @@ const WhiteboardRoom = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Throttle state for WebSocket emits
+  const throttleTimeoutId = useRef(null);
+  const lastEmitTime = useRef(0);
+  const lastEmitArgs = useRef(null);
+
+  // ⚡ Bolt: Custom throttle to avoid overwhelming the server with rapid drawing events
+  const emitThrottled = useMemo(() => {
+    return (currentSocket, ...args) => {
+      const now = Date.now();
+      const delay = 50; // 50ms throttle limit
+
+      if (now - lastEmitTime.current >= delay) {
+        // Leading edge: Emit immediately if enough time has passed
+        currentSocket?.emit(...args);
+        lastEmitTime.current = now;
+        lastEmitArgs.current = null;
+      } else {
+        // Trailing edge: capture the latest arguments
+        lastEmitArgs.current = args;
+        if (!throttleTimeoutId.current) {
+          throttleTimeoutId.current = setTimeout(() => {
+            if (lastEmitArgs.current) {
+              currentSocket?.emit(...lastEmitArgs.current);
+              lastEmitTime.current = Date.now();
+              lastEmitArgs.current = null;
+            }
+            throttleTimeoutId.current = null;
+          }, delay - (now - lastEmitTime.current));
+        }
+      }
+    };
+  }, []);
+
   // Socket setup
   useEffect(() => {
     if (!socket || !roomId) return;
@@ -114,7 +147,8 @@ const WhiteboardRoom = () => {
         const newState = { ...prev, [pageIndex]: nextElements };
 
         if (socket) {
-            socket.emit('update-room-state', {
+            // ⚡ Bolt: Throttled emit reduces network traffic and server load during fast drawing
+            emitThrottled(socket, 'update-room-state', {
                 roomId,
                 pageId: pageIndex,
                 elements: nextElements
